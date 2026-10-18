@@ -1,4 +1,4 @@
-# aratest
+# aratest:  property-based testing for research claims
 
 `aratest` checks the claims of an
 [Agent-Native Research Artifact](https://github.com/ARA-Labs/Agent-Native-Research-Artifact)
@@ -7,15 +7,18 @@ You declare, for each claim, the properties that must be true if the claim is,
 and `aratest` decides each one: it holds, it is violated with a witness that
 names the failing case, or it stays undecided. Every violation is saved as a
 self-contained record that `aratest replay` can recheck later without the ARA.
-Think of it as property-based testing for research claims.
 
 ## Install
 
+Install from GitHub with [uv](https://docs.astral.sh/uv/):
+
 ```console
-pip install aratest
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install "git+https://github.com/ARA-Labs/aratest.git"
 ```
 
-`aratest` needs Python 3.12.
+`aratest` needs at least Python 3.12.
 
 ## Quick example
 
@@ -63,7 +66,13 @@ This repository ships two distributions that share one version:
   replays check records. It needs no model provider and no Docker.
 - **`dissclaimer`**: an optional plugin with the `openhands` experiment agent,
   the `aratest continuous` command, and an agent skill. Install it with
-  `pip install "aratest[dissclaimer]"`.
+  both packages from GitHub:
+
+  ```console
+  uv pip install \
+    "git+https://github.com/ARA-Labs/aratest.git" \
+    "git+https://github.com/ARA-Labs/aratest.git#subdirectory=plugins/dissclaimer"
+  ```
 
 ## Documentation
 
