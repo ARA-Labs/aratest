@@ -1,7 +1,7 @@
 name: CI
 
-# Lint, type-check, test, and build the docs on every push to main and every
-# PR targeting it.
+# Lint, check formatting, type-check, test, and build the docs on every push to
+# main and every PR targeting it.
 # The wheels job builds both wheels and runs each package's suite against its
 # installed wheel in a clean environment, so a green run shows the library
 # stands alone and the plugin needs nothing beyond `aratest[dissclaimer]`.
@@ -88,6 +88,9 @@ jobs:
 
       - name: Ruff (lint)
         run: uv run ruff check .
+
+      - name: Ruff (format)
+        run: uv run ruff format --check .
 
   mypy:
     runs-on: ubuntu-latest
