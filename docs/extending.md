@@ -15,6 +15,12 @@ Installed means available: once your distribution is installed beside
 `aratest`, every user in that environment sees its entries, with no
 configuration step.
 
+The [`dissclaimer`](dissclaimer/index.md) plugin that ships with `aratest` is
+built this way: it registers the `openhands` agent under `aratest.agents` and
+the `aratest continuous` command under `aratest.commands`, and no `aratest`
+code imports it. Its source in `plugins/dissclaimer` is a complete, working
+plugin to read beside this page.
+
 This page builds one small extension, `aratest-example`, step by step:
 
 - a relation `at_least`, "every run reaches a minimum score"
