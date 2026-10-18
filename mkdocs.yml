@@ -1,0 +1,98 @@
+site_name: aratest
+site_description: Property testing for Agent-Native Research Artifacts
+site_url: https://ara-labs.github.io/aratest/
+repo_url: https://github.com/ARA-Labs/aratest
+repo_name: ARA-Labs/aratest
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Concepts: concepts.md
+  - Guides:
+      - The claims file: guide/claims-file.md
+      - The spec file: guide/spec-file.md
+      - Relations and families: guide/relations.md
+      - Numeric and count constraints: guide/numeric-constraints.md
+      - Reference agreement: guide/reference-agreement.md
+      - Experiments: guide/experiments.md
+  - Command line: cli.md
+  - Extending aratest: extending.md
+  - dissclaimer:
+      - dissclaimer/index.md
+      - Continuous testing: dissclaimer/continuous.md
+  - API reference:
+      - reference/index.md
+      - aratest: reference/aratest.md
+      - aratest.claims: reference/claims.md
+      - aratest.ara: reference/ara.md
+      - aratest.catalog: reference/catalog.md
+      - aratest.experiments: reference/experiments.md
+      - aratest.generators: reference/generators.md
+      - aratest.records: reference/records.md
+      - Parsers: reference/parsers.md
+      - dissclaimer: reference/dissclaimer.md
+  - Changelog: changelog.md
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - toc.follow
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src, plugins/dissclaimer/src]
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            members_order: source
+            filters: ["!^_"]
+            summary: true
+            merge_init_into_class: true

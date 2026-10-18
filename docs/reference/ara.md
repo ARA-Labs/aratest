@@ -1,0 +1,3 @@
+# `aratest.ara`
+
+::: aratest.ara

@@ -89,6 +89,11 @@ dev = [
     "types-jsonschema>=4",
     "pytest-xdist>=3.8.0",
 ]
+# The documentation site: `uv run --group docs zensical serve`.
+docs = [
+    "zensical==0.0.66",
+    "mkdocstrings[python]>=1.0",
+]
 
 [tool.uv.workspace]
 members = ["plugins/dissclaimer"]

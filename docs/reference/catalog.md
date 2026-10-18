@@ -1,0 +1,3 @@
+# `aratest.catalog`
+
+::: aratest.catalog

@@ -1,0 +1,3 @@
+# `aratest.generators`
+
+::: aratest.generators
