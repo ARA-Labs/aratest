@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[codz]
+*.so
+build/
+dist/
+*.egg-info/
+.venv/
+
+# Test, lint, and type-check caches
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# aratest local state: saved records and continuous-testing state
+.aratest/
+
+# Secrets
+.env
+.env.*
+.pypirc
