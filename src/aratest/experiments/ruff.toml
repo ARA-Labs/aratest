@@ -1,0 +1,15 @@
+extend = "../../../pyproject.toml"
+
+# `aratest.records` may import `aratest.experiments` (it re-exports
+# `load_cases`); the reverse would be an import cycle, so it is a lint
+# error. This table replaces the root `banned-api` table instead of merging
+# with it, so the root `re`/`regex` and provider bans are repeated here and any
+# ban added at the root must be too.
+[lint.flake8-tidy-imports.banned-api]
+"re".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"regex".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"httpx".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"instructor".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"litellm".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"openai".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"aratest.records".msg = "aratest.records imports aratest.experiments, never the reverse"

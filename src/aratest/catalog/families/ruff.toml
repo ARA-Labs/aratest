@@ -1,0 +1,33 @@
+extend = "../../../../pyproject.toml"
+
+# The catalog family descriptors build `ExperimentFamily` values, so they import
+# `aratest.experiments`, which `catalog/ruff.toml` bans for the relations.
+# This file repeats the catalog bans minus `aratest.experiments`. No relation imports this package, so the families stay outside
+# every relation's source digest.
+#
+# This table replaces the parent `banned-api` table instead of merging with it,
+# so the root `re`/`regex` and provider bans and every catalog ban are repeated
+# here. Any change that edits the bans in `catalog/ruff.toml` edits this file
+# the same way.
+[lint.flake8-tidy-imports.banned-api]
+"re".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"regex".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"httpx".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"instructor".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"litellm".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"openai".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+# Every child of `aratest` except `claims`, `catalog`, and `experiments`, sorted.
+"aratest._entry_points".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest._evidence_cells".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest._evidence_markdown".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest._id_shape".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest._version".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest._yaml".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.ara".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.cli".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.evidence".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.generators".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.parser".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.persistence".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.records".msg = "catalog code imports only aratest.claims and catalog helpers"
+"aratest.schema".msg = "catalog code imports only aratest.claims and catalog helpers"
