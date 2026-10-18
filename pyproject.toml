@@ -1,0 +1,154 @@
+[project]
+name = "aratest"
+dynamic = ["version", "optional-dependencies"]
+description = "Property testing for Agent-Native Research Artifacts"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Yifeng He", email = "yfhe.cs@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "hypothesis>=6",
+    # `packaging.utils.canonicalize_name` sorts entry-point rows by distribution.
+    "packaging>=24",
+    "pydantic>=2.12.5",
+    "pyyaml>=6",
+    "typer>=0.27.1",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/ARA-Labs/aratest"
+Repository = "https://github.com/ARA-Labs/aratest"
+Issues = "https://github.com/ARA-Labs/aratest/issues"
+
+[project.scripts]
+aratest = "aratest.cli.app:app"
+
+# The catalog relations. The entry name is the relation's kind; the target is
+# the relation instance.
+[project.entry-points."aratest.relations"]
+best_baseline_consistency = "aratest.catalog.reported:BEST_BASELINE_CONSISTENCY"
+comparative = "aratest.catalog.reported:COMPARATIVE"
+compound_consistency = "aratest.catalog.reported:COMPOUND_CONSISTENCY"
+consistency = "aratest.catalog.reported:CONSISTENCY"
+numeric_constraint = "aratest.catalog.reported.numeric:NUMERIC_CONSTRAINT"
+reference_agreement = "aratest.catalog.agreement:REFERENCE_AGREEMENT"
+reported_count = "aratest.catalog.reported.count:REPORTED_COUNT"
+differential = "aratest.catalog.generative:DIFFERENTIAL"
+equivalence = "aratest.catalog.generative:EQUIVALENCE"
+invariant = "aratest.catalog.generative:INVARIANT"
+monotonic = "aratest.catalog.generative:MONOTONIC"
+threshold = "aratest.catalog.generative:THRESHOLD"
+
+[project.entry-points."aratest.families"]
+config_substitution = "aratest.catalog.families:CONFIG_SUBSTITUTION"
+null_calibration = "aratest.catalog.families:NULL_CALIBRATION"
+order_permutation = "aratest.catalog.families:ORDER_PERMUTATION"
+seed_resampling = "aratest.catalog.families:SEED_RESAMPLING"
+
+[build-system]
+requires = ["hatchling>=1.27,<2", "packaging>=24"]
+build-backend = "_build_backend"
+backend-path = ["."]
+
+# `VERSION` is the one version of both packages. The `dissclaimer` extra pins
+# the plugin to that same version, so `pip install "aratest[dissclaimer]"`
+# never pairs mismatched releases. `test` is everything needed to run
+# `aratest`'s own suite against an installed wheel.
+[tool.hatch.metadata.hooks.custom]
+path = "packaging/metadata_hook.py"
+version-file = "VERSION"
+optional-dependencies = { dissclaimer = ["dissclaimer=={version}"], test = ["pytest>=8", "pytest-asyncio>=0.23"] }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aratest"]
+# Nested ruff configs lint the source tree; they are not package data.
+exclude = ["src/aratest/**/ruff.toml"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "packaging>=24",
+    "pytest-asyncio>=1.0",
+    "mypy>=1.10",
+    # Pinned exactly: the nested `ruff.toml` files enable the preview rule
+    # `PLC2701`, whose behaviour can change between releases.
+    "ruff==0.16.5",
+    "hypothesis>=6",
+    "hatchling>=1.27,<2",
+    "types-PyYAML>=6",
+    "types-jsonschema>=4",
+    "pytest-xdist>=3.8.0",
+]
+# The documentation site: `uv run --group docs zensical serve`.
+docs = [
+    "zensical==0.0.66",
+    "mkdocstrings[python]>=1.0",
+]
+
+[tool.uv.workspace]
+members = ["plugins/dissclaimer"]
+
+[tool.uv.sources]
+dissclaimer = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Explicit, so a nested `ruff.toml` that extends this file still resolves
+# first-party modules (the root `conftest`) from the repository root.
+src = [".", "src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "TID251"]
+ignore = ["E501"]
+
+# AGENTS.md forbids regular expressions in project code, and no code here
+# imports a provider SDK directly: model access belongs to the experiment
+# agent's runtime (OpenHands, in `dissclaimer`), so its transitive LiteLLM
+# never becomes a direct dependency. A nested `banned-api` table (such as
+# `src/aratest/cli/ruff.toml`) replaces this one instead of merging with it,
+# so it must repeat every entry.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"re".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"regex".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"httpx".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"instructor".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"litellm".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"openai".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+
+# OpenHands decorates `RemoteConversation.send_message` and `.run` with a
+# ParamSpec decorator that mypy sometimes resolves to `Never`, depending on its
+# cache state, so the two `type: ignore`s there are needed on some runs and
+# unused on others.
+[[tool.mypy.overrides]]
+module = "dissclaimer.agents.openhands._session"
+warn_unused_ignores = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "plugins/dissclaimer/dissclaimer_tests"]
+# The repository root and the plugin root, so each test tree is importable
+# under its own top-level name (`tests`, `dissclaimer_tests`).
+pythonpath = [".", "plugins/dissclaimer"]
+addopts = "-ra --strict-markers --import-mode=importlib"
+consider_namespace_packages = true
+# `strict` mode: every async test opts in explicitly via `@pytest.mark.asyncio`
+# (no auto-collection). Declared here + `pytest-asyncio` in the dev group so the
+# suite is self-contained rather than resolving the plugin transitively.
+asyncio_mode = "strict"

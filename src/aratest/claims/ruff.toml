@@ -1,0 +1,30 @@
+extend = "../../../pyproject.toml"
+
+# `aratest.claims` is the bottom layer of the 1.0 API: it imports no other
+# `aratest` package or module except the dependency-free `aratest._entry_points`
+# loader. This table replaces the root `banned-api` table instead of merging
+# with it, so the root `re`/`regex` and provider bans are repeated here and any
+# ban added at the root must be too.
+[lint.flake8-tidy-imports.banned-api]
+"re".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"regex".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"httpx".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"instructor".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"litellm".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"openai".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+# Every child of `aratest` other than `claims`, `_entry_points`, and
+# `_version`, sorted.
+"aratest._evidence_cells".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest._evidence_markdown".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest._id_shape".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest._yaml".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.ara".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.catalog".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.cli".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.evidence".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.experiments".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.generators".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.parser".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.persistence".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.records".msg = "aratest.claims is the bottom layer: it imports no other aratest module"
+"aratest.schema".msg = "aratest.claims is the bottom layer: it imports no other aratest module"

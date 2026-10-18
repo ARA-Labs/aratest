@@ -1,0 +1,147 @@
+name: CI
+
+# Lint, check formatting, type-check, test, and build the docs on every push to
+# main and every PR targeting it.
+# The wheels job builds both wheels and runs each package's suite against its
+# installed wheel in a clean environment, so a green run shows the library
+# stands alone and the plugin needs nothing beyond `aratest[dissclaimer]`.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A newer push to the same ref supersedes an in-flight run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.2"
+          enable-cache: true
+
+      - name: Build wheels
+        run: |
+          uv build --wheel --package aratest --out-dir "$RUNNER_TEMP/dist"
+          uv build --wheel --package dissclaimer --out-dir "$RUNNER_TEMP/dist"
+
+      - name: Run the aratest suite against the base wheel
+        run: |
+          aratest_wheel=$(ls "$RUNNER_TEMP"/dist/aratest-*.whl)
+          uv venv --python 3.12 "$RUNNER_TEMP/base"
+          uv pip install --python "$RUNNER_TEMP/base/bin/python" "${aratest_wheel}[test]"
+          # The base install must not bring the plugin. (`! cmd` would never
+          # fail the step: `bash -e` ignores a negated command's status.)
+          if "$RUNNER_TEMP/base/bin/python" -c "import dissclaimer" 2>/dev/null; then
+            echo "the base aratest wheel installed dissclaimer" >&2
+            exit 1
+          fi
+          "$RUNNER_TEMP/base/bin/aratest" --help
+          # `pythonpath` is overridden so `aratest` is imported from the wheel,
+          # not from `src/`.
+          "$RUNNER_TEMP/base/bin/python" -m pytest tests -o pythonpath="."
+
+      - name: Run the dissclaimer suite against aratest[dissclaimer]
+        run: |
+          aratest_wheel=$(ls "$RUNNER_TEMP"/dist/aratest-*.whl)
+          dissclaimer_wheel=$(ls "$RUNNER_TEMP"/dist/dissclaimer-*.whl)
+          uv venv --python 3.12 "$RUNNER_TEMP/plugin"
+          # The local plugin wheel satisfies the extra's `dissclaimer==<version>` pin.
+          uv pip install --python "$RUNNER_TEMP/plugin/bin/python" \
+            "${aratest_wheel}[dissclaimer,test]" "$dissclaimer_wheel"
+          "$RUNNER_TEMP/plugin/bin/aratest" continuous --help
+          "$RUNNER_TEMP/plugin/bin/python" -m pytest plugins/dissclaimer/dissclaimer_tests \
+            -o pythonpath="plugins/dissclaimer"
+
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.2"
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --all-packages --locked
+
+      - name: Ruff (lint)
+        run: uv run ruff check .
+
+      - name: Ruff (format)
+        run: uv run ruff format --check .
+
+  mypy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.2"
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --all-packages --locked
+
+      - name: Mypy (type-check package sources)
+        run: uv run mypy src plugins/dissclaimer/src packaging
+
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.2"
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --all-packages --locked
+
+      - name: Pytest
+        run: uv run pytest -n auto
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.2"
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --all-packages --group docs --locked
+
+      - name: Build the documentation site
+        run: uv run --group docs zensical build --strict

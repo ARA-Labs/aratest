@@ -1,0 +1,21 @@
+extend = "../../../pyproject.toml"
+
+# `dissclaimer` consumes `aratest` across its public API only. `PLC2701`
+# (`import-private-name`) rejects private module paths and underscore names in
+# `from` imports of another package. It is a preview rule, so it needs preview
+# mode with `explicit-preview-rules`. It does not flag a plain `import aratest._x`,
+# which review catches.
+[lint]
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLC2701"]
+
+# A nested banned-api table replaces the root table, so repeat every root ban:
+# re and regex, and the provider SDKs.
+[lint.flake8-tidy-imports.banned-api]
+"re".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"regex".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"httpx".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"instructor".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"litellm".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"openai".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"

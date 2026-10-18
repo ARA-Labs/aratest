@@ -1,0 +1,66 @@
+[project]
+name = "dissclaimer"
+dynamic = ["version", "dependencies"]
+description = "Experiment agents and continuous testing for aratest: an OpenHands agent and the aratest continuous service"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Yifeng He", email = "yfhe.cs@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/ARA-Labs/aratest"
+Repository = "https://github.com/ARA-Labs/aratest"
+Issues = "https://github.com/ARA-Labs/aratest/issues"
+
+# The entry name is the agent name; the target is an `AgentFactory` that takes
+# a configuration mapping (`aratest.experiments.AGENTS_GROUP`).
+[project.entry-points."aratest.agents"]
+openhands = "dissclaimer.agents.openhands:create_agent"
+
+# The entry name is the `aratest` command name; the target is a `typer.Typer`
+# app that `aratest` imports only when the command runs.
+[project.entry-points."aratest.commands"]
+continuous = "dissclaimer.continuous.cli:app"
+
+[build-system]
+requires = ["hatchling>=1.27,<2", "packaging>=24"]
+build-backend = "_build_backend"
+backend-path = ["."]
+
+# `aratest` is pinned to the shared workspace version. The three OpenHands
+# distributions are pinned exactly: every upgrade repeats the runtime checks. `jsonschema` checks the model's draft
+# report against the caller-supplied report schema, and `referencing` gives it
+# a registry that never retrieves a remote schema. `typer`, `pyyaml`, and
+# `packaging` serve `aratest continuous`: its command group, the agent
+# configuration file, and entry-point distribution names.
+[tool.hatch.metadata.hooks.custom]
+path = "../../packaging/metadata_hook.py"
+version-file = "../../VERSION"
+dependencies = [
+    "aratest=={version}",
+    "openhands-sdk==1.50.1",
+    "openhands-tools==1.50.1",
+    "openhands-workspace==1.50.1",
+    "pydantic>=2.12.5",
+    "jsonschema>=4,<5",
+    "referencing>=0.28",
+    "typer>=0.27.1",
+    "pyyaml>=6",
+    "packaging>=24",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dissclaimer"]
+
+[tool.uv.sources]
+aratest = { workspace = true }

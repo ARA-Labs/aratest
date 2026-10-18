@@ -23,3 +23,6 @@ htmlcov/
 .env
 .env.*
 .pypirc
+
+# Documentation site build
+site/

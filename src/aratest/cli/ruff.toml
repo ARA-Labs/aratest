@@ -1,0 +1,15 @@
+extend = "../../../pyproject.toml"
+
+# The `aratest` CLI never reads the `aratest.agents` entry-point group: agents
+# are `dissclaimer`'s concern. This table replaces the
+# root `banned-api` table instead of merging with it, so the root bans are
+# repeated here and any ban added at the root must be too.
+[lint.flake8-tidy-imports.banned-api]
+"re".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"regex".msg = "AGENTS.md forbids regular expressions; parse with explicit string operations"
+"httpx".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"instructor".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"litellm".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"openai".msg = "no direct provider SDK: model access goes through the OpenHands agent in dissclaimer"
+"aratest.experiments.AGENTS_GROUP".msg = "the aratest CLI never reads aratest.agents"
+"aratest.experiments._agents".msg = "the aratest CLI never reads aratest.agents"
