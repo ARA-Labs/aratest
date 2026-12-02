@@ -142,10 +142,9 @@ module = "dissclaimer.agents.openhands._session"
 warn_unused_ignores = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "plugins/dissclaimer/dissclaimer_tests"]
-# The repository root and the plugin root, so each test tree is importable
-# under its own top-level name (`tests`, `dissclaimer_tests`).
-pythonpath = [".", "plugins/dissclaimer"]
+testpaths = ["tests"]
+# The repository root, so the test tree is importable as `tests`.
+pythonpath = ["."]
 addopts = "-ra --strict-markers --import-mode=importlib"
 consider_namespace_packages = true
 # `strict` mode: every async test opts in explicitly via `@pytest.mark.asyncio`

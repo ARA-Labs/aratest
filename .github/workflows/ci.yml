@@ -2,9 +2,9 @@ name: CI
 
 # Lint, check formatting, type-check, test, and build the docs on every push to
 # main and every PR targeting it.
-# The wheels job builds both wheels and runs each package's suite against its
-# installed wheel in a clean environment, so a green run shows the library
-# stands alone and the plugin needs nothing beyond `aratest[dissclaimer]`.
+# The wheels job builds both wheels, runs the `aratest` suite against its
+# installed wheel in a clean environment, and runs the plugin's command from
+# `aratest[dissclaimer]` in another. The plugin has no unit tests.
 
 on:
   push:
@@ -59,17 +59,15 @@ jobs:
           # not from `src/`.
           "$RUNNER_TEMP/base/bin/python" -m pytest tests -o pythonpath="."
 
-      - name: Run the dissclaimer suite against aratest[dissclaimer]
+      - name: Smoke the dissclaimer plugin from aratest[dissclaimer]
         run: |
           aratest_wheel=$(ls "$RUNNER_TEMP"/dist/aratest-*.whl)
           dissclaimer_wheel=$(ls "$RUNNER_TEMP"/dist/dissclaimer-*.whl)
           uv venv --python 3.12 "$RUNNER_TEMP/plugin"
           # The local plugin wheel satisfies the extra's `dissclaimer==<version>` pin.
           uv pip install --python "$RUNNER_TEMP/plugin/bin/python" \
-            "${aratest_wheel}[dissclaimer,test]" "$dissclaimer_wheel"
+            "${aratest_wheel}[dissclaimer]" "$dissclaimer_wheel"
           "$RUNNER_TEMP/plugin/bin/aratest" continuous --help
-          "$RUNNER_TEMP/plugin/bin/python" -m pytest plugins/dissclaimer/dissclaimer_tests \
-            -o pythonpath="plugins/dissclaimer"
 
   ruff:
     runs-on: ubuntu-latest

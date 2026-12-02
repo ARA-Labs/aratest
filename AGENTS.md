@@ -27,6 +27,7 @@ This repository ships two packages: `aratest` (`src/aratest`), the claim-testing
 
 ## Testing
 
+- Test only the core logic of the framework, `aratest`. Do not write tests for experiment running or other scaffolding, such as the agent runtime and continuous service in `dissclaimer`; check those with real smoke runs.
 - Test only behaviour a user of the package relies on. For `aratest` that means:
   - the outcomes and witnesses of `bind`, `check`, and `replay`;
   - relation verdicts and the monoid laws;
