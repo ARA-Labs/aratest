@@ -36,6 +36,13 @@ packages share one version. The format follows
   `compound_consistency` ignored rounding and accepted equal prints as "not
   worse". These relations are now version 2, so `replay` refuses records that
   were saved with version 1; replay those with `aratest` 0.1.0.
+- **aratest:** a number printed with a percent sign is never compared with one
+  printed without it, so `93.2%` no longer counts as greater than `0.95`. A
+  measurement records the sign in the new field `percent`. `numeric_constraint`
+  applies the same rule to differences, distances, means, and comparisons of two
+  terms, and to the two sides of a ratio.
+- **aratest:** a remark such as `(approx.)` or `(estimated)` after a number marks
+  it as approximate, and `0,123` is a label instead of the number 123.
 
 ## [0.1.0]
 

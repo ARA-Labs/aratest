@@ -300,3 +300,93 @@ def test_nonfinite_literals_source_values_and_nonpositive_quanta_are_rejected(
 ) -> None:
     with pytest.raises(ValidationError):
         model.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("operation", "left", "right", "expected"),
+    [
+        ("difference", [(True, True)], [], "holds"),
+        ("difference", [(True, False)], [], "inconclusive"),
+        ("distance", [(False, True)], [], "inconclusive"),
+        ("value", [(True, None), (False, None)], [], "inconclusive"),
+        ("value", [(True, None)], [(False, None)], "inconclusive"),
+        ("ratio", [(True, False)], [], "inconclusive"),
+        ("ratio", [(True, True), (False, False)], [], "holds"),
+    ],
+    ids=[
+        "same-scale",
+        "mixed-difference",
+        "mixed-distance",
+        "mixed-mean",
+        "mixed-terms",
+        "mixed-ratio",
+        "ratios-have-no-scale",
+    ],
+)
+def test_a_percentage_is_not_combined_with_a_number_printed_without_the_sign(
+    operation: Literal["value", "difference", "distance", "ratio"],
+    left: list[tuple[bool, bool | None]],
+    right: list[tuple[bool, bool | None]],
+    expected: str,
+) -> None:
+    """Each flag says whether a number has the sign. All values are far below the bound of 100."""
+
+    def measurement(at: str, value: float, percent: bool) -> Measurement:
+        return Measurement(
+            metric="score",
+            at={"cell": at},
+            value=value,
+            precision=1.0,
+            percent=percent,
+            source=SourceRef(kind="table", path="evidence/tables/t.md", raw=f"{value:g}"),
+        )
+
+    def side(
+        name: str, value: float, flags: list[tuple[bool, bool | None]]
+    ) -> tuple[NumericInputsCase, ...]:
+        return tuple(
+            NumericInputsCase(
+                subject=measurement(f"{name}{index}-subject", value, subject),
+                reference=None
+                if reference is None
+                else measurement(f"{name}{index}-reference", 5.0, reference),
+            )
+            for index, (subject, reference) in enumerate(flags)
+        )
+
+    def term(inputs: tuple[NumericInputsCase, ...]) -> NumericTerm:
+        return NumericTerm(
+            operation=operation,
+            operands=tuple(
+                NumericInputs(
+                    subject=NumericSelector(metric="score", at=dict(row.subject.at)),
+                    reference=None
+                    if row.reference is None
+                    else NumericSelector(metric="score", at=dict(row.reference.at)),
+                )
+                for row in inputs
+            ),
+            reduction="single" if len(inputs) == 1 else "mean",
+        )
+
+    left_cells, right_cells = side("left", 10.0, left), side("right", 50.0, right)
+    domain = NumericDomain(
+        unit="score",
+        members=(
+            NumericMember(
+                member_id="m", left=term(left_cells), right=term(right_cells) if right else None
+            ),
+        ),
+        predicate=NumericComparison(comparator="lt")
+        if right
+        else NumericBound(comparator="lt", threshold=100),
+    )
+    binding = Binding[NumericDomain, NumericCase](claim_id="C", revision="r", domain=domain)
+    case = Case[NumericCase](
+        case_id="m",
+        value=NumericCase(member_id="m", left=left_cells, right=right_cells or None),
+    )
+    assert (
+        NUMERIC_CONSTRAINT.fold(domain, [NUMERIC_CONSTRAINT.observe(binding, case)]).outcome.tag
+        == expected
+    )

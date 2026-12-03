@@ -58,6 +58,10 @@ class Spread(BaseModel, frozen=True, extra="forbid"):
     value: Annotated[FiniteFloat, Field(ge=0)]
 
 
+def _is_false(value: bool) -> bool:
+    return not value
+
+
 class Measurement(BaseModel, frozen=True, extra="forbid"):
     """One reported number: a metric at named coordinates.
 
@@ -65,8 +69,10 @@ class Measurement(BaseModel, frozen=True, extra="forbid"):
     reported, from the decimals shown and approximate markers. `approximate`
     is true when the source marks the number as approximate (`≈`, `~`); a
     relation never asserts an approximate number. It is a flag, not an
-    infinite `precision`, because infinity does not survive JSON. `spread` is
-    present only when the source reports one.
+    infinite `precision`, because infinity does not survive JSON. `percent` is
+    true when the number is printed with a percent sign: `value` is the printed
+    number, not divided by 100, so a relation never compares it with a number
+    printed without the sign. `spread` is present only when the source reports one.
 
     `at` is a mapping, so a `Measurement` is not hashable.
     """
@@ -76,6 +82,7 @@ class Measurement(BaseModel, frozen=True, extra="forbid"):
     value: FiniteFloat
     precision: Annotated[FiniteFloat, Field(ge=0)]
     approximate: bool = False
+    percent: Annotated[bool, Field(exclude_if=_is_false)] = False
     spread: Spread | None = None
     source: SourceRef
 

@@ -17,11 +17,13 @@ Handles the cell "format zoo" observed in compiled ARA evidence tables:
   parsed value and survives only in ``Cell.raw``;
 - parenthetical secondary metrics (``89.98 (68.53%)``) — the primary number
   becomes ``value``; the parenthetical is deliberately NOT modeled as an
-  axis and survives only in ``Cell.raw``;
-- percent signs (``93.2%``) — the number parses (93.2); the unit is not
-  modeled in v1;
+  axis and survives only in ``Cell.raw``. If it says that the number is
+  approximate (``957 (approx.)``), the cell is approximate;
+- percent signs (``93.2%``) — the number parses (93.2) and is not divided by
+  100; `prints_percent` says whether the sign was there;
 - thousands separators (``32,185``) — inter-digit commas are stripped before
-  matching; the value parses (32185.0);
+  matching; the value parses (32185.0). ``0,123`` is not such a number and stays
+  a label;
 - relative-delta annotations (``63.4`` followed by an up/down arrow and a
   number) — the trailing arrow+number is presentation (like the header arrows
   the table parser strips) and is removed; the leading value parses (63.4);
@@ -60,6 +62,24 @@ type ApproximateMarker = Literal["≈", "~"]
 
 APPROXIMATE_MARKERS: Final[tuple[ApproximateMarker, ...]] = ("≈", "~")
 """The approximate markers recognized by all evidence readers by default."""
+_APPROXIMATE_WORDS: Final[frozenset[str]] = frozenset(
+    {
+        "about",
+        "approx",
+        "approximate",
+        "approximately",
+        "approximation",
+        "around",
+        "ca",
+        "circa",
+        "est",
+        "estimate",
+        "estimated",
+        "roughly",
+    }
+)
+"""Words in a parenthetical that say the number before it is approximate."""
+
 _EVIDENCE_CELL_FORMATS: frozenset[EvidenceCellFormat] = frozenset({"standard", "best_average"})
 
 # The numeric grammar. "Digit" means any character `str.isdecimal` accepts,
@@ -162,8 +182,8 @@ def _split_pair(s: str, token_end: _TokenEnd, separator: str) -> tuple[str, str]
     return s[:first_end], s[second_start:]
 
 
-def _paren_value(s: str) -> str | None:
-    """The leading NUM of `NUM WS "(" text without parentheses ")"` spanning all of `s`."""
+def _paren_parts(s: str) -> tuple[str, str] | None:
+    """The NUM and the text of `NUM WS "(" text without parentheses ")"` spanning all of `s`."""
 
     end = _num_end(s, 0)
     if end is None:
@@ -174,7 +194,12 @@ def _paren_value(s: str) -> str | None:
     inner = s[open_index + 1 : -1]
     if "(" in inner or ")" in inner:
         return None
-    return s[:end]
+    return s[:end], inner
+
+
+def _says_approximate(text: str) -> bool:
+    words = "".join(character if character.isalpha() else " " for character in text.lower())
+    return not _APPROXIMATE_WORDS.isdisjoint(words.split())
 
 
 def _is_thousands_comma(s: str, index: int) -> bool:
@@ -187,11 +212,19 @@ def _is_thousands_comma(s: str, index: int) -> bool:
     and mis-groupings like "3,50" — do NOT qualify and fall through to the label
     path (value=None, never a fabricated comparable number). Comma-space list
     cells ("0, 100, 145") likewise stay labels. Neighbours are read from the
-    original text, so in "1,234,567" both commas qualify.
+    original text, so in "1,234,567" both commas qualify. The group before the
+    first comma has one to three digits and does not start with a zero, so
+    "0,123" and "1234,567" stay labels as well.
     """
 
-    group_end = index + 4
-    return index > 0 and s[index - 1].isdecimal() and decimal_run_end(s, index + 1) == group_end
+    if decimal_run_end(s, index + 1) != index + 4:
+        return False
+    start = index
+    while start > 0 and s[start - 1].isdecimal():
+        start -= 1
+    if index - start == 3 and start > 0 and s[start - 1] == ",":
+        return _is_thousands_comma(s, start - 1)
+    return 1 <= index - start <= 3 and int(s[start]) != 0
 
 
 def _strip_delta_suffix(s: str) -> str:
@@ -380,12 +413,13 @@ def parse_cell(
             count=None,
         )
 
-    if (primary := _paren_value(s)) is not None:
+    if (parts := _paren_parts(s)) is not None:
+        primary, remark = parts
         return Cell(
             raw=original,
             value=_parse_num(primary),
             std=None,
-            approximate=approximate,
+            approximate=approximate or _says_approximate(remark),
             count=None,
         )
 
@@ -420,11 +454,37 @@ def _value_token(s: str) -> str | None:
         return None
     if spread := _split_pair(s, _num_end, "±"):
         return spread[0]
-    if (primary := _paren_value(s)) is not None:
-        return primary
+    if (parts := _paren_parts(s)) is not None:
+        return parts[0]
     if _is_num(s):
         return s
     return None
+
+
+def _printed_text(raw: str, approximate_markers: tuple[ApproximateMarker, ...]) -> str:
+    """A raw cell after the same normalizations as `parse_cell`; empty for a missing value."""
+
+    s = strip_emphasis(raw.strip()).replace(_UNICODE_MINUS, "-")
+    if s in _MISSING_TOKENS:
+        return ""
+    s = _normalize_numeric_text(s)
+    s, _ = _strip_approximate_marker(s, approximate_markers)
+    if s.endswith("*") and not s.endswith("**"):
+        s = s[:-1].rstrip()
+    return s
+
+
+def prints_percent(raw: str) -> bool:
+    """Whether the number that `parse_cell` reads from this cell has a percent sign.
+
+    In ``93.2 ± 0.5%`` one sign stands for both numbers.
+    """
+
+    text = _printed_text(raw, APPROXIMATE_MARKERS)
+    if spread := _split_pair(text, _num_end, "±"):
+        return any(token.endswith("%") for token in spread)
+    token = _value_token(text)
+    return token is not None and token.endswith("%")
 
 
 def displayed_decimals(
@@ -455,15 +515,7 @@ def displayed_decimals(
     if cell_format == "best_average":
         return None  # a named pair, never a comparable scalar
 
-    s = strip_emphasis(raw.strip()).replace(_UNICODE_MINUS, "-")
-    if s in _MISSING_TOKENS:
-        return None
-    s = _normalize_numeric_text(s)
-    s, _ = _strip_approximate_marker(s, approximate_markers)
-    if s.endswith("*") and not s.endswith("**"):
-        s = s[:-1].rstrip()
-
-    token = _value_token(s)
+    token = _value_token(_printed_text(raw, approximate_markers))
     if token is None:
         return None
 

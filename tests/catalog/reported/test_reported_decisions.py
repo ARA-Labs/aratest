@@ -537,6 +537,19 @@ def test_id_check_boundaries(
     )
 
 
+@pytest.mark.parametrize("comparator", ["gt", "ge", "lt", "le", "ratio_ge", "ratio_le"])
+def test_a_percentage_is_not_compared_with_a_number_printed_without_the_sign(
+    comparator: Comparator,
+) -> None:
+    percent = _measurement({}, 93.2, 0.1).model_copy(update={"percent": True})
+    fraction = _measurement({}, 0.95, 0.01)
+    ratio = 1.0 if comparator.startswith("ratio") else None
+    assert pair_outcome(percent, fraction, comparator, ratio) == "inconclusive"
+    assert pair_outcome(fraction, percent, comparator, ratio) == "inconclusive"
+    assert pair_outcome(percent, percent.model_copy(update={"value": 80.0}), "gt", None) == "pass"
+    assert id_outcome(percent, fraction, "ge", 0.5) == "inconclusive"
+
+
 def test_the_id_check_without_a_tolerance_does_not_order_equal_prints() -> None:
     printed = _measurement({}, 69.4, 0.1)
     assert id_outcome(printed, printed, "ge", 0) == "inconclusive"

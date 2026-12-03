@@ -220,7 +220,9 @@ C04: undecided
 
 A contributor marked approximate (`~0.05`, `≈0.05`, or a
 [source qualification](#source-qualifications)) makes its member
-inconclusive, whatever its printed value. A reported spread such as
+inconclusive, whatever its printed value. So is a member that subtracts,
+averages, or compares numbers of which only some have a percent sign, or that
+divides a number with the sign by one without it. A reported spread such as
 `3.00 ± 0.20` is kept with the measurement but is not used as a tolerance.
 No epsilon or inferred precision is ever added to force a decision.
 
