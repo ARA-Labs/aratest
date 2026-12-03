@@ -91,6 +91,7 @@ class Refinement(BaseModel, frozen=True, extra="forbid"):
 
 NoVerdictReason = Literal[
     # binding: the declaration cannot be bound
+    "invalid_declaration",
     "missing_evidence",
     "pending",
     "unclassified",
@@ -120,7 +121,9 @@ def no_verdict_stage(reason: NoVerdictReason) -> NoVerdictStage:
     """
 
     match reason:
-        case "missing_evidence" | "pending" | "unclassified" | "exploratory":
+        case (
+            "invalid_declaration" | "missing_evidence" | "pending" | "unclassified" | "exploratory"
+        ):
             return "binding"
         case (
             "not_admitted"

@@ -8,7 +8,10 @@ on the cases of an existing experiment report instead.
 A property that cannot be checked (a pending or unclassified kind,
 missing evidence, cases the evidence cannot supply, or a stopped generation)
 is shown as `NoVerdict` and leaves its claim undecided; it never lets a claim
-hold. Each violated claim's executed checks are saved as one `CheckRecord`.
+hold. A claim with an invalid declaration is undecided as a whole, and an
+invalid evidence map entry leaves the properties that may need it undecided;
+the other claims are still checked, and the exit code is 2. Each violated
+claim's executed checks are saved as one `CheckRecord`.
 """
 
 from __future__ import annotations
@@ -20,13 +23,14 @@ from typing import Annotated, Any
 
 import typer
 
-from aratest.ara import AraArtifact, EvidenceMapError, SpecError
+from aratest.ara import AraArtifact, SpecError
 from aratest.claims import (
     BindingError,
     ClaimResult,
     Declaration,
     DeclarationError,
     EntryPointError,
+    MissingEvidence,
     NoVerdict,
     Pending,
     Relation,
@@ -131,14 +135,17 @@ def _check_reported(
             f"not checked on reported evidence: kind {relation.kind!r} needs "
             f"{schema.id}@{schema.version} cases from an experiment",
         )
+    view = artifact.for_property(declaration)
     try:
-        bound = bind(declaration, artifact, case_model=relation.case_model, relations=registry)
+        bound = bind(declaration, view, case_model=relation.case_model, relations=registry)
     except BindingError as err:
         return _Checked(PropertyOutput.unchecked(relation.kind, relation.version, err.no_verdict))
     try:
-        batch = ReportedEvidence(declaration, artifact, relations=registry).generate()
+        batch = ReportedEvidence(declaration, view, relations=registry).generate()
     except NotReportedKind as err:
         return _not_checked(relation, f"not checked on reported evidence: {err}")
+    except MissingEvidence as err:
+        return _not_checked(relation, str(err))
     result = check(bound, batch)
     return _Checked(PropertyOutput.of_result(result), result)
 
@@ -169,8 +176,9 @@ def _check_report(
             f"not applicable: the report holds {found.id}@{found.version} cases, "
             f"kind {relation.kind!r} needs {wanted.id}@{wanted.version}",
         )
+    view = artifact.for_property(declaration)
     try:
-        bound = bind(declaration, artifact, case_model=relation.case_model, relations=registry)
+        bound = bind(declaration, view, case_model=relation.case_model, relations=registry)
     except BindingError as err:
         return _Checked(PropertyOutput.unchecked(relation.kind, relation.version, err.no_verdict))
     try:
@@ -196,13 +204,49 @@ def _check_report(
 
 def _load(ara_dir: Path) -> AraArtifact:
     try:
-        return AraArtifact.load(ara_dir)
-    except (SpecError, EvidenceMapError) as err:
+        return AraArtifact.load(ara_dir, isolate_problems=True)
+    except SpecError as err:
         raise Abort(_exit.USAGE, str(err)) from err
 
 
+def _invalid(declaration: Declaration, detail: str) -> _Checked:
+    return _Checked(
+        PropertyOutput.unchecked(
+            declaration.kind, None, NoVerdict(reason="invalid_declaration", detail=detail)
+        )
+    )
+
+
+def _check_claim(
+    declarations: Sequence[Declaration], check_one: Callable[[Declaration], _Checked]
+) -> tuple[list[_Checked], tuple[str, ...]]:
+    """Check one claim's properties, or say why its declaration is invalid.
+
+    A claim is the conjunction of its properties, so one invalid domain means
+    the claim that was meant is unknown. No other property may then decide it,
+    not even by a violation: every property becomes `NoVerdict`.
+    """
+
+    checked: list[_Checked] = []
+    invalid: dict[int, str] = {}
+    for index, declaration in enumerate(declarations):
+        try:
+            checked.append(check_one(declaration))
+        except DeclarationError as err:
+            invalid[index] = str(err)
+            checked.append(_invalid(declaration, str(err)))
+    if not invalid:
+        return checked, ()
+    return [
+        item
+        if index in invalid
+        else _invalid(declaration, "not checked: another property of this claim is invalid")
+        for index, (declaration, item) in enumerate(zip(declarations, checked, strict=True))
+    ], tuple(invalid.values())
+
+
 def _selected(artifact: AraArtifact, requested: Sequence[str]) -> tuple[str, ...]:
-    """The claims to check: the requested ones, or every claim the spec lists."""
+    """The claims to check: the requested ones, or every claim the spec lists, valid or not."""
 
     if requested:
         selected: list[str] = []
@@ -216,7 +260,7 @@ def _selected(artifact: AraArtifact, requested: Sequence[str]) -> tuple[str, ...
             if claim_id not in selected:
                 selected.append(claim_id)
         return tuple(selected)
-    return tuple(claim.claim_id for claim in artifact.spec.claims)
+    return artifact.declared_claims()
 
 
 def run_test(
@@ -227,9 +271,11 @@ def run_test(
 ) -> TestOutput:
     """Check the selected claims of the ARA at `ara_dir` and save violated claims' records.
 
-    Raise `Abort` for a usage error or an invalid input file. A
-    `DeclarationError`, and the error of an installed relation that cannot
-    be loaded, propagate; `test_command` maps them to exit codes 2 and 3.
+    Raise `Abort` for a usage error or an input file that cannot be used at
+    all. A selected claim whose declaration is invalid, and every evidence
+    map problem, are part of the result instead, and make its exit code 2.
+    The error of an installed relation that cannot be loaded propagates;
+    `test_command` maps it to exit code 3.
     """
 
     if results is not None and len(requested) != 1:
@@ -259,12 +305,16 @@ def run_test(
     undeclared: list[str] = []
     record_errors: list[str] = []
     for claim_id in selected:
-        checked = [
-            check_one(declaration)
-            for declaration in declarations
-            if declaration.claim_id == claim_id
-        ]
-        if not checked:
+        checked, problems = _check_claim(
+            [declaration for declaration in declarations if declaration.claim_id == claim_id],
+            check_one,
+        )
+        problems += tuple(
+            problem.detail for problem in artifact.claim_problems if claim_id in problem.claim_ids
+        )
+        for problem in problems:
+            error(f"invalid spec: {problem}")
+        if not checked and not problems:
             undeclared.append(claim_id)
             continue
         standing = claim_standing([item.output.outcome for item in checked])
@@ -284,17 +334,26 @@ def run_test(
                 standing=standing,
                 properties=tuple(item.output for item in checked),
                 record=record,
+                problems=problems,
             )
         )
 
     if not requested:
         undeclared = list(artifact.undeclared_claims())
-    exit_code = _exit.ERROR if record_errors else _exit.run_exit_code([c.standing for c in claims])
+    for found in artifact.evidence_problems:
+        error(f"evidence map problem: {found.path}: {found.reason}: {found.detail}")
+    if record_errors:
+        exit_code = _exit.ERROR
+    elif artifact.evidence_problems or any(claim.problems for claim in claims):
+        exit_code = _exit.USAGE
+    else:
+        exit_code = _exit.run_exit_code([claim.standing for claim in claims])
     return TestOutput(
         ara=str(ara_dir),
         results=None if results is None else str(results),
         claims=tuple(claims),
         undeclared=tuple(undeclared),
+        evidence_problems=artifact.evidence_problems,
         record_errors=tuple(record_errors),
         exit_code=exit_code,
     )
@@ -335,8 +394,9 @@ def test_command(
     """Check every declared property of an ARA's claims.
 
     Exit 0 when every checked property holds, 1 when one is violated, 2 for
-    bad arguments or input files, 3 for a record that cannot be written or a
-    relation that cannot be loaded, 4 when nothing is violated but some
+    bad arguments or input files (the claims an invalid declaration or evidence
+    map entry does not touch are still checked), 3 for a record that cannot be
+    written or a relation that cannot be loaded, 4 when nothing is violated but some
     property is undecided, and 5 when no declared property is selected.
     """
 
@@ -345,9 +405,6 @@ def test_command(
     except Abort as abort:
         error(str(abort))
         raise typer.Exit(abort.code) from abort
-    except DeclarationError as err:
-        error(f"invalid spec: {err}")
-        raise typer.Exit(_exit.USAGE) from err
     except (EntryPointError, RelationContractError, RelationDigestError) as err:
         error(f"a relation cannot be loaded: {err}")
         raise typer.Exit(_exit.ERROR) from err

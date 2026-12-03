@@ -296,7 +296,10 @@ the numbers an ARA already reports implements `ReportedRelation` from
 `aratest.claims`: a relation plus `resolve(domain, measurements)`, which
 returns the resolved `cases`, the `expected` size of the declared population,
 and a `problems` entry (anything with a `detail` string) for each operand it
-could not resolve. `is_reported_relation` recognizes one, and
+could not resolve. The domain must hold the full name of every metric `resolve`
+reads, because `aratest test` uses those names to find the properties that an
+[invalid evidence entry](cli.md#invalid-declarations-and-evidence-entries) can
+affect. `is_reported_relation` recognizes one, and
 `ReportedEvidence` from `aratest.generators` turns its resolution into a case
 batch whose coverage names every problem. The catalog relations such as
 `consistency` and `numeric_constraint` are reported relations; see

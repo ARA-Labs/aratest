@@ -10,7 +10,8 @@ so a domain key literally named `domain` is ordinary relation data.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
@@ -65,6 +66,13 @@ class ClaimSpec(BaseModel, frozen=True, extra="forbid"):
     families: tuple[FamilyBinding, ...] = ()
 
 
+def _repeated(claim_ids: Iterable[str]) -> tuple[str, ...]:
+    """The claim IDs that occur more than once, sorted."""
+
+    counts = Counter(claim_ids)
+    return tuple(sorted(claim_id for claim_id, count in counts.items() if count > 1))
+
+
 class SpecFile(BaseModel, frozen=True, extra="forbid"):
     """`aratest/spec.yaml` at format version 7."""
 
@@ -75,8 +83,7 @@ class SpecFile(BaseModel, frozen=True, extra="forbid"):
 
     @model_validator(mode="after")
     def _unique_claims(self) -> SpecFile:
-        counts = Counter(claim.claim_id for claim in self.claims)
-        duplicates = sorted(claim_id for claim_id, count in counts.items() if count > 1)
+        duplicates = list(_repeated(claim.claim_id for claim in self.claims))
         if duplicates:
             raise PydanticCustomError(
                 _DUPLICATE_CLAIMS_ERROR,
@@ -128,14 +135,14 @@ def _properties_from_disk(document: object) -> object:
     claims = document.get("claims")
     if not isinstance(claims, list):
         return document
-    converted: list[object] = []
-    for claim in claims:
-        properties = claim.get("properties") if isinstance(claim, Mapping) else None
-        if not isinstance(claim, Mapping) or not isinstance(properties, list):
-            converted.append(claim)
-            continue
-        converted.append({**claim, "properties": [_property_from_disk(p) for p in properties]})
-    return {**document, "claims": converted}
+    return {**document, "claims": [_claim_from_disk(claim) for claim in claims]}
+
+
+def _claim_from_disk(claim: object) -> object:
+    properties = claim.get("properties") if isinstance(claim, Mapping) else None
+    if not isinstance(claim, Mapping) or not isinstance(properties, list):
+        return claim
+    return {**claim, "properties": [_property_from_disk(prop) for prop in properties]}
 
 
 def _property_from_disk(prop: object) -> object:
@@ -180,10 +187,12 @@ class SpecError(ValueError):
         super().__init__(f"{len(self.problems)} spec problem(s):\n{lines}")
 
 
-def _validation_problems(source: str, error: ValidationError) -> tuple[SpecProblem, ...]:
+def _validation_problems(
+    source: str, error: ValidationError, prefix: tuple[str | int, ...] = ()
+) -> tuple[SpecProblem, ...]:
     problems: list[SpecProblem] = []
     for item in error.errors():
-        location = ".".join(str(part) for part in item["loc"]) or "$"
+        location = ".".join(str(part) for part in (*prefix, *item["loc"])) or "$"
         context = item.get("ctx") or {}
         claim_ids = context.get("claim_ids", ()) if item["type"] == _DUPLICATE_CLAIMS_ERROR else ()
         problems.append(
@@ -196,10 +205,8 @@ def _validation_problems(source: str, error: ValidationError) -> tuple[SpecProbl
     return tuple(problems)
 
 
-def parse_spec(data: bytes, source: str) -> SpecFile:
-    """Parse the bytes of a spec file; `source` names it in problems.
-
-    The document must be at format version 7, an actual integer.
+def _parse_document(data: bytes, source: str) -> Mapping[object, object]:
+    """The YAML mapping `data` holds, once it is known to be at format version 7.
 
     Raise `SpecError` (`invalid_file` or `unsupported_version`) otherwise.
     """
@@ -227,19 +234,100 @@ def parse_spec(data: bytes, source: str) -> SpecFile:
                 ),
             )
         )
-    if version == SPEC_FORMAT_VERSION:
-        try:
-            return SpecFile.from_document(document)
-        except ValidationError as err:
-            raise SpecError(_validation_problems(source, err)) from err
-    raise SpecError(
-        (
-            SpecProblem(
-                reason="unsupported_version",
-                detail=f"{source}: format_version {version} is not {SPEC_FORMAT_VERSION}",
-            ),
+    if version != SPEC_FORMAT_VERSION:
+        raise SpecError(
+            (
+                SpecProblem(
+                    reason="unsupported_version",
+                    detail=f"{source}: format_version {version} is not {SPEC_FORMAT_VERSION}",
+                ),
+            )
         )
-    )
+    return document
+
+
+def _validate_document(document: object, source: str) -> SpecFile:
+    try:
+        return SpecFile.from_document(document)
+    except ValidationError as err:
+        raise SpecError(_validation_problems(source, err)) from err
+
+
+def parse_spec(data: bytes, source: str) -> SpecFile:
+    """Parse the bytes of a spec file; `source` names it in problems.
+
+    The document must be at format version 7, an actual integer.
+
+    Raise `SpecError` (`invalid_file` or `unsupported_version`) otherwise.
+    """
+
+    return _validate_document(_parse_document(data, source), source)
+
+
+class _ClaimKey(BaseModel, frozen=True, extra="ignore"):
+    """The claim ID of a `claims` item, whatever else the item holds."""
+
+    claim_id: NonEmptyText
+
+
+@dataclass(frozen=True, slots=True)
+class PartialSpec:
+    """A spec file whose invalid `claims` items are set aside.
+
+    `spec` holds the valid items only. `claim_ids` are the IDs of every item,
+    in file order, and `problems` says what is wrong with the items left out.
+    """
+
+    spec: SpecFile
+    claim_ids: tuple[str, ...]
+    problems: tuple[SpecProblem, ...]
+
+
+def parse_partial_spec(data: bytes, source: str) -> PartialSpec:
+    """Parse a spec file as `parse_spec` does, but set an invalid `claims` item aside.
+
+    Only an item whose claim ID can be read is set aside, as a whole: its
+    valid properties are not kept. Everything else that `parse_spec` refuses,
+    a claim listed twice included, raises `SpecError`.
+    """
+
+    document = _parse_document(data, source)
+    items = document.get("claims")
+    if not isinstance(items, list):
+        spec = _validate_document(document, source)
+        return PartialSpec(spec, tuple(claim.claim_id for claim in spec.claims), ())
+
+    claim_ids: list[str] = []
+    valid: list[object] = []
+    problems: list[SpecProblem] = []
+    for index, item in enumerate(items):
+        try:
+            claim_id = _ClaimKey.model_validate(item).claim_id
+        except ValidationError as err:
+            raise SpecError(_validation_problems(source, err, ("claims", index))) from err
+        claim_ids.append(claim_id)
+        try:
+            ClaimSpec.model_validate(_claim_from_disk(item))
+        except ValidationError as err:
+            problems.extend(
+                problem.model_copy(update={"claim_ids": (claim_id,)})
+                for problem in _validation_problems(source, err, ("claims", index))
+            )
+        else:
+            valid.append(item)
+    duplicates = _repeated(claim_ids)
+    if duplicates:
+        raise SpecError(
+            (
+                SpecProblem(
+                    reason="invalid_file",
+                    detail=f"{source}: claim IDs are listed more than once: {duplicates}",
+                    claim_ids=duplicates,
+                ),
+            )
+        )
+    spec = _validate_document({**document, "claims": valid}, source)
+    return PartialSpec(spec, tuple(claim_ids), tuple(problems))
 
 
 def load_spec(path: Path) -> SpecFile:

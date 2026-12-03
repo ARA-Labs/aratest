@@ -7,6 +7,25 @@ packages share one version. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **aratest, dissclaimer:** one invalid declaration no longer costs the other
+  claims of an ARA their verdicts. `aratest test` leaves a claim with an invalid
+  declaration undecided as a whole (`no verdict`, with the new reason
+  `invalid_declaration`), and leaves the properties that may need an invalid
+  evidence map entry undecided (`missing_evidence`). It checks everything else.
+  The exit code is still 2, also when another claim is violated, and the
+  problems are on stderr, in the text output, and in the new JSON fields
+  `problems` (per claim) and `evidence_problems`. A run that exited 2 with an
+  empty stdout can now print a result. Files that cannot be read at all still
+  refuse everything, and `aratest validate` is unchanged.
+
+### Added
+
+- **aratest:** `AraArtifact.load(..., isolate_problems=True)`, with
+  `claim_problems`, `evidence_problems`, `declared_claims`, and `for_property`,
+  which gives a property only evidence that an invalid entry cannot change.
+
 ### Fixed
 
 - **aratest:** `consistency`, `comparative`, `best_baseline_consistency`, and

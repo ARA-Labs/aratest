@@ -13,6 +13,7 @@ from typing import Literal
 import typer
 from pydantic import BaseModel, FiniteFloat, computed_field
 
+from aratest.ara import EvidenceProblem
 from aratest.claims import (
     ClaimResult,
     ClaimStanding,
@@ -80,20 +81,28 @@ class PropertyOutput(BaseModel, frozen=True, extra="forbid"):
 
 
 class ClaimOutput(BaseModel, frozen=True, extra="forbid"):
-    """One selected claim: its standing, its properties, and its saved record, if any."""
+    """One selected claim: its standing, its properties, and its saved record, if any.
+
+    `problems` says why the claim's declaration is invalid. When it is not
+    empty, none of the claim's properties is checked, its standing is
+    `undecided`, and the run's `exit_code` is 2. `properties` is empty when
+    the declaration could not be read into properties.
+    """
 
     claim_id: str
     standing: ClaimStanding
     properties: tuple[PropertyOutput, ...]
     record: str | None = None
+    problems: tuple[str, ...] = ()
 
 
 class TestOutput(BaseModel, frozen=True, extra="forbid"):
     """The result of one `aratest test` run.
 
     `undeclared` lists the selected claims that declare no property; they
-    take no part in the exit code. `record_errors` lists the records that
-    could not be written, which makes `exit_code` 3.
+    take no part in the exit code. `evidence_problems` lists the problems of
+    the evidence map, which make `exit_code` 2. `record_errors` lists the
+    records that could not be written, which makes `exit_code` 3.
     """
 
     format_version: Literal["1"] = "1"
@@ -101,6 +110,7 @@ class TestOutput(BaseModel, frozen=True, extra="forbid"):
     results: str | None = None
     claims: tuple[ClaimOutput, ...]
     undeclared: tuple[str, ...]
+    evidence_problems: tuple[EvidenceProblem, ...] = ()
     record_errors: tuple[str, ...] = ()
     exit_code: int
 
@@ -181,6 +191,8 @@ def render_test(output: TestOutput) -> str:
     for claim in output.claims:
         lines.append("")
         lines.append(f"{claim.claim_id}: {claim.standing}")
+        if not claim.properties:
+            lines.extend(f"  invalid declaration: {problem}" for problem in claim.problems)
         for prop in claim.properties:
             version = f"@{prop.version}" if prop.version is not None else ""
             lines.append(f"  {prop.kind}{version}: {_outcome_text(prop.outcome)}")
@@ -192,6 +204,13 @@ def render_test(output: TestOutput) -> str:
     if output.undeclared:
         lines.append("")
         lines.append(f"undeclared claims: {', '.join(output.undeclared)}")
+    if output.evidence_problems:
+        lines.append("")
+        lines.append("evidence map problems:")
+        lines.extend(
+            f"  {problem.path}: {problem.reason}: {problem.detail}"
+            for problem in output.evidence_problems
+        )
     lines.append("")
     standings = [claim.standing for claim in output.claims]
     lines.append(

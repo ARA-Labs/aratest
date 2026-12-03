@@ -4,8 +4,10 @@ Tables (`evidence/tables/*.md`), figure data tables (`evidence/figures/*.md`),
 and run tables (`evidence/results/*.md`) share one Markdown table shape. Each
 numeric cell becomes one `Measurement`; the map supplies the metric, the
 canonical axis names, and constant coordinates, and `Labels` merges spellings.
-Every problem in the map or the files is collected and raised together as an
-`EvidenceMapError`; the reader never returns a partial set.
+Every problem in the map or the files is collected. `read_measurements` raises
+them together as an `EvidenceMapError` and never returns a partial set;
+`read_available_measurements` leaves the files with problems out and returns
+them beside the set, with the metrics each could have supplied.
 """
 
 from __future__ import annotations
@@ -110,17 +112,37 @@ class MeasurementRead(BaseModel, frozen=True, extra="forbid"):
     source_digests: dict[str, str]
 
 
+@dataclass(frozen=True)
+class UnreadableEntry:
+    """An evidence map entry with problems, whose file supplies no measurement.
+
+    `metrics` are the canonical metrics the file could supply once the entry
+    is corrected: the metrics the entry names, and every value on an axis the
+    file parses into, because the corrected entry may read its metrics from
+    any of them. `None` means any metric: the entry reads its metrics from a
+    file that cannot be parsed.
+    """
+
+    path: str
+    problems: tuple[EvidenceProblem, ...]
+    metrics: frozenset[str] | None
+
+
 _ASCII_DIGITS: frozenset[str] = frozenset("0123456789")
 
 
 @dataclass(frozen=True)
 class _FileRead:
-    """The measurements of one file, with their positions, or its problems."""
+    """The measurements of one file, with their positions, and its problems.
+
+    `blocks` is what the file parses into, or `None` when it does not parse.
+    """
 
     measurements: list[tuple[CellPosition, Measurement]]
     skipped: int
     problems: list[EvidenceProblem]
     counts: list[tuple[CellPosition, ObservedCount]]
+    blocks: tuple[EvidenceBlock, ...] | None
 
 
 def _read_contained(root: Path, path: str) -> bytes | EvidenceProblem:
@@ -478,10 +500,11 @@ def _read_file(
             if exc.reason in ("invalid_number", "duplicate_coordinate")
             else "unparseable"
         )
-        return _FileRead([], 0, [EvidenceProblem(path=path, reason=reason, detail=str(exc))], [])
+        problem = EvidenceProblem(path=path, reason=reason, detail=str(exc))
+        return _FileRead([], 0, [problem], [], None)
     problems = _block_problems(path, entry, blocks)
     if problems:
-        return _FileRead([], 0, problems, [])
+        return _FileRead([], 0, problems, [], blocks)
 
     lines = text.splitlines()
     qualifications = _qualifications(path, entry, blocks, lines, problems)
@@ -543,11 +566,26 @@ def _read_file(
             )
         else:
             first_line[key] = position.line
-    return _FileRead(measurements, skipped, problems, counts)
+    return _FileRead(measurements, skipped, problems, counts, blocks)
 
 
 def _position_key(position: CellPosition) -> tuple[int, int]:
     return (position.line, position.column)
+
+
+def _possible_metrics(
+    entry: EvidenceEntry, labels: Labels, blocks: tuple[EvidenceBlock, ...] | None
+) -> frozenset[str] | None:
+    """The metrics of an `UnreadableEntry` whose file parses into `blocks`."""
+
+    names = {projection.metric for projection in entry.projections}
+    if not isinstance(entry.metric, MetricFromAxis):
+        names.add(entry.metric.name)
+    elif blocks is None:
+        return None
+    for block in blocks or ():
+        names.update(value for coordinate in block.positions for _, value in coordinate)
+    return frozenset(labels.canonical(METRIC_LABELS, name) for name in names)
 
 
 def read_measurements(ara_dir: Path, evidence: EvidenceMap, labels: Labels) -> MeasurementRead:
@@ -564,8 +602,24 @@ def read_measurements(ara_dir: Path, evidence: EvidenceMap, labels: Labels) -> M
     decode errors other than a missing file propagate unchanged.
     """
 
+    read, unreadable = read_available_measurements(ara_dir, evidence, labels)
+    if unreadable:
+        raise EvidenceMapError(tuple(problem for entry in unreadable for problem in entry.problems))
+    return read
+
+
+def read_available_measurements(
+    ara_dir: Path, evidence: EvidenceMap, labels: Labels
+) -> tuple[MeasurementRead, tuple[UnreadableEntry, ...]]:
+    """Read every file without problems as `read_measurements` does, and list the others.
+
+    A file with any problem supplies no measurement at all. The set is then
+    partial: a property that could read a metric of an `UnreadableEntry` must
+    not be decided on it, because the missing numbers could change the answer.
+    """
+
     root = ara_dir.resolve()
-    problems: list[EvidenceProblem] = []
+    unreadable: list[UnreadableEntry] = []
     measurements: list[Measurement] = []
     counts: list[ObservedCount] = []
     skipped: list[SkippedCells] = []
@@ -573,11 +627,20 @@ def read_measurements(ara_dir: Path, evidence: EvidenceMap, labels: Labels) -> M
     for path, entry in sorted(evidence.root.items(), key=lambda item: item[0]):
         content = _read_contained(root, path)
         if isinstance(content, EvidenceProblem):
-            problems.append(content)
+            unreadable.append(
+                UnreadableEntry(path, (content,), _possible_metrics(entry, labels, None))
+            )
             continue
         digests[path] = hashlib.sha256(content).hexdigest()
         read = _read_file(path, entry, labels, content.decode("utf-8"), Path(path).stem)
-        problems.extend(read.problems)
+        skipped.append(SkippedCells(path=path, count=read.skipped))
+        if read.problems:
+            unreadable.append(
+                UnreadableEntry(
+                    path, tuple(read.problems), _possible_metrics(entry, labels, read.blocks)
+                )
+            )
+            continue
         measurements.extend(
             measurement
             for _, measurement in sorted(read.measurements, key=lambda item: _position_key(item[0]))
@@ -585,11 +648,9 @@ def read_measurements(ara_dir: Path, evidence: EvidenceMap, labels: Labels) -> M
         counts.extend(
             count for _, count in sorted(read.counts, key=lambda item: _position_key(item[0]))
         )
-        skipped.append(SkippedCells(path=path, count=read.skipped))
-    if problems:
-        raise EvidenceMapError(tuple(problems))
-    return MeasurementRead(
+    read_files = MeasurementRead(
         measurements=MeasurementSet(measurements=tuple(measurements), counts=tuple(counts)),
         skipped=tuple(skipped),
         source_digests=digests,
     )
+    return read_files, tuple(unreadable)
