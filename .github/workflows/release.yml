@@ -1,12 +1,10 @@
 name: Release
 
-# Publish both packages to PyPI when a `v<VERSION>` tag is pushed, then create
-# the GitHub release from the version's `CHANGELOG.md` section.
+# Build both wheels when a `v<VERSION>` tag is pushed, then create the GitHub
+# release with them from the version's `CHANGELOG.md` section. The packages are
+# not published to PyPI.
 # Both packages ship as wheels only: the build backend rejects sdists, because
 # the plugin reads the workspace `VERSION` from outside its own directory.
-# PyPI trusted publishing authenticates the upload, so no token is stored. Each
-# PyPI project (`aratest`, `dissclaimer`) needs a trusted publisher for this
-# repository, this workflow file, and the `pypi` environment.
 
 on:
   push:
@@ -61,26 +59,8 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  pypi:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/aratest/
-    permissions:
-      id-token: write
-    steps:
-      - name: Download the wheels
-        uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-
   github-release:
-    needs: pypi
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write

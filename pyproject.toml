@@ -61,7 +61,7 @@ build-backend = "_build_backend"
 backend-path = ["."]
 
 # `VERSION` is the one version of both packages. The `dissclaimer` extra pins
-# the plugin to that same version, so `pip install "aratest[dissclaimer]"`
+# the plugin to that same version, so an install of both wheels of one release
 # never pairs mismatched releases. `test` is everything needed to run
 # `aratest`'s own suite against an installed wheel.
 [tool.hatch.metadata.hooks.custom]

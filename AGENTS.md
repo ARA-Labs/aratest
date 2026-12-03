@@ -55,5 +55,5 @@ Follows [SemVer](https://semver.org/). Every package in this repository (`arates
 - Every changelog entry starts with the package it touches, for example `- **aratest:** ...`; an entry that touches several packages names them all (`- **aratest, dissclaimer:** ...`), and an entry about repository-wide tooling that belongs to no package (root lint configuration, root tests, `docs/`) uses `- **workspace:** ...`.
 - No need to update version in `chore`, `docs`, and `tests` PRs.
 - Follow [Keep a Changelog](https://keepachangelog.com/): `Added` / `Changed` / `Fixed` / `Removed`.
-- To release, move the `## [Unreleased]` entries under a `## [<VERSION>]` heading, merge, and push the tag `v<VERSION>` on `main`. `.github/workflows/release.yml` checks that the tag names `VERSION`, publishes both wheels to PyPI, and creates the GitHub release from that changelog section.
+- To release, move the `## [Unreleased]` entries under a `## [<VERSION>]` heading, merge, and push the tag `v<VERSION>` on `main`. `.github/workflows/release.yml` checks that the tag names `VERSION`, builds both wheels, and creates the GitHub release with them from that changelog section. The packages are not on PyPI, so never document `pip install aratest` or `pip install dissclaimer`: anyone could register those names.
 

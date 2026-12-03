@@ -15,7 +15,7 @@ Install from GitHub with [uv](https://docs.astral.sh/uv/):
 ```console
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install "git+https://github.com/ARA-Labs/aratest.git"
+uv pip install "git+https://github.com/ARA-Labs/aratest.git@v0.1.3"
 ```
 
 `aratest` needs at least Python 3.12.
@@ -70,8 +70,8 @@ This repository ships two distributions that share one version:
 
   ```console
   uv pip install \
-    "git+https://github.com/ARA-Labs/aratest.git" \
-    "git+https://github.com/ARA-Labs/aratest.git#subdirectory=plugins/dissclaimer"
+    "git+https://github.com/ARA-Labs/aratest.git@v0.1.3" \
+    "git+https://github.com/ARA-Labs/aratest.git@v0.1.3#subdirectory=plugins/dissclaimer"
   ```
 
 ## Documentation

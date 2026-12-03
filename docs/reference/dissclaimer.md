@@ -1,6 +1,6 @@
 # `dissclaimer`
 
-The plugin is installed with `pip install "aratest[dissclaimer]"`.
+[Install the plugin](../dissclaimer/index.md#install) from GitHub.
 
 ::: dissclaimer.agents.openhands
 

@@ -16,14 +16,18 @@ is saved as a record you can replay later without the ARA.
 `aratest` needs Python 3.12.
 
 ```console
-$ pip install aratest
+$ pip install "git+https://github.com/ARA-Labs/aratest.git@v0.1.3"
 ```
+
+The packages are not on PyPI.
 
 The optional [`dissclaimer`](dissclaimer/index.md) plugin adds an experiment
 agent and continuous testing:
 
 ```console
-$ pip install "aratest[dissclaimer]"
+$ pip install \
+    "git+https://github.com/ARA-Labs/aratest.git@v0.1.3" \
+    "git+https://github.com/ARA-Labs/aratest.git@v0.1.3#subdirectory=plugins/dissclaimer"
 ```
 
 ## A minimal example

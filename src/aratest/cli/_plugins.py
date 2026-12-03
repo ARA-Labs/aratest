@@ -48,6 +48,9 @@ Data only: nothing imports the named distributions. A missing command listed
 here fails with an install hint instead of "No such command".
 """
 
+INSTALL_GUIDE: Final[str] = "https://github.com/ARA-Labs/aratest#packages"
+"""How to install the plugins from GitHub. They are not on PyPI."""
+
 type IgnoreReason = Literal["reserved for a built-in command", "not a valid command name"]
 """Why an `aratest.commands` row did not become a command."""
 
@@ -255,6 +258,6 @@ class PluginCommandGroup(TyperGroup):
         if provider is not None:
             ctx.fail(
                 f"No such command {name!r}. It is provided by the {provider!r} plugin; "
-                f"install it with `pip install {provider}`."
+                f"see {INSTALL_GUIDE}"
             )
         return self._builtin(ctx, args)

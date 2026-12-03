@@ -7,6 +7,10 @@ packages share one version. The format follows
 
 ## [Unreleased]
 
+## [0.1.3]
+
+The packages are released on GitHub only. They are not on PyPI.
+
 ### Changed
 
 - **aratest, dissclaimer:** one invalid declaration no longer costs the other
@@ -43,6 +47,9 @@ packages share one version. The format follows
   terms, and to the two sides of a ratio.
 - **aratest:** a remark such as `(approx.)` or `(estimated)` after a number marks
   it as approximate, and `0,123` is a label instead of the number 123.
+- **aratest, dissclaimer:** the documentation and the hint of `aratest continuous`
+  no longer tell users to install from PyPI, where the two names are not
+  registered.
 
 ## [0.1.0]
 
@@ -66,5 +73,6 @@ First public release.
 - **dissclaimer:** the `openhands` experiment agent and the
   `aratest continuous` command.
 
-[Unreleased]: https://github.com/ARA-Labs/aratest/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ARA-Labs/aratest/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ARA-Labs/aratest/compare/v0.1.0...v0.1.3
 [0.1.0]: https://github.com/ARA-Labs/aratest/releases/tag/v0.1.0
