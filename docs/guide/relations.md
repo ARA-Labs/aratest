@@ -99,7 +99,8 @@ the `over` axis.
 
 One pair passes, fails, or is inconclusive:
 
-- If either number is approximate, the pair is inconclusive.
+- If either number is approximate, the pair is inconclusive. So is a pair in
+  which only one number is printed with a percent sign.
 - A printed number can be off by half a unit of its last printed place. The
   pair is decided only if the answer is the same for every pair of values that
   would print this way. For example, 80 against 79.5 is inconclusive, because

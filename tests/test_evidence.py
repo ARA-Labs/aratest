@@ -198,6 +198,9 @@ class TestParseCell:
             ("89.98 (68.53%)", (89.98, None, False, None), 2),
             ("1935*", (1935.0, None, False, None), 0),
             ("93.2%", (93.2, None, False, None), 1),
+            ("957 (approx.)", (957.0, None, True, None), 0),
+            ("957 (Estimated)", (957.0, None, True, None), 0),
+            ("957 (best)", (957.0, None, False, None), 0),
             ("n/a", (None, None, False, None), None),
         ],
     )
@@ -227,6 +230,9 @@ class TestParseCell:
             ("3,50", None),
             ("1,2,3", None),
             ("0,1", None),
+            ("0,123", None),
+            ("1234,567", None),
+            ("-1,234", -1234.0),
             ("1,2345", None),
             ("0, 100, 145", None),
             # A delta arrow annotates the value; a bare arrow is not a number.
@@ -338,7 +344,7 @@ def _decimal_texts(draw: st.DrawFn) -> tuple[str, str, int]:
     integer = draw(_DIGITS)
     fraction = draw(st.none() | _DIGITS)
     exponent = draw(st.none() | st.integers(min_value=-20, max_value=20))
-    grouped = draw(st.booleans())
+    grouped = draw(st.booleans()) and int(integer[0]) != 0
     digits = integer
     if grouped:
         head = len(integer) % 3 or 3

@@ -117,6 +117,21 @@ def _primitive(
     )
 
 
+def _scales(term: NumericTerm, inputs: tuple[NumericInputsCase, ...]) -> frozenset[bool]:
+    """Whether the numbers behind a term have a percent sign; both answers mean mixed scales.
+
+    A ratio has no scale of its own, so it only reports a pair that mixes them.
+    """
+
+    pairs = [
+        frozenset(cell.percent for cell in (group.subject, group.reference) if cell is not None)
+        for group in inputs
+    ]
+    if term.operation == "ratio":
+        pairs = [pair for pair in pairs if len(pair) > 1]
+    return frozenset[bool]().union(*pairs)
+
+
 def _term(
     term: NumericTerm, inputs: tuple[NumericInputsCase, ...]
 ) -> tuple[Interval | None, TermTrace]:
@@ -187,6 +202,11 @@ def evaluate(
             raise ValueError("comparison requires right inputs")
         right, right_trace = _term(member.right, case.right)
     predicate = domain.predicate
+    scales = _scales(member.left, case.left)
+    if member.right is not None and case.right is not None:
+        scales |= _scales(member.right, case.right)
+    if len(scales) > 1:
+        left = right = None
     comparison = left
     band: Interval | None = None
     outcome: NumericOutcome = "inconclusive"
@@ -206,7 +226,9 @@ def evaluate(
             elif left[1] < band[0] or left[0] > band[1]:
                 outcome = "fail"
     reason = (
-        "a contributor refused interval evaluation"
+        "only some of the compared numbers have a percent sign"
+        if len(scales) > 1
+        else "a contributor refused interval evaluation"
         if comparison is None
         else "the full interval satisfies the predicate"
         if outcome == "pass"

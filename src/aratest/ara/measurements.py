@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from aratest._evidence_cells import displayed_decimals
+from aratest._evidence_cells import displayed_decimals, prints_percent
 from aratest.ara._source_components import has_approximation_marker, source_component
 from aratest.ara.evidence_map import (
     METRIC_LABELS,
@@ -284,6 +284,7 @@ def _measurement(
         value=value,
         precision=precision,
         approximate=cell.approximate or bool(qualifications),
+        percent=prints_percent(cell.raw),
         spread=None if cell.std is None else Spread(kind="plus_minus", value=cell.std),
         source=SourceRef(
             kind=source_kind(path),

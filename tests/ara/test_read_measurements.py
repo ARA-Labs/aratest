@@ -426,3 +426,15 @@ def test_a_symlink_inside_the_ara_is_read() -> None:
         ("SEMA", 91.4, _PATH),
         ("ADAM", 90.6, _PATH),
     ]
+
+
+def test_a_measurement_says_whether_its_number_has_a_percent_sign() -> None:
+    path = "evidence/tables/t.md"
+    table = "# T\n\n| Method | Acc |\n|---|---|\n| A | 93.2% |\n| B | 0.95 |\n| C | 9.1 ± 0.5% |\n"
+    entry = {"metric": {"axis": "column"}, "axes": {"Method": "method"}}
+    with TemporaryDirectory() as directory:
+        ara = Path(directory)
+        _write(ara, {path: table})
+        read = read_measurements(ara, EvidenceMap.model_validate({path: entry}), Labels())
+    found = {m.at["method"]: (m.value, m.percent) for m in read.measurements.measurements}
+    assert found == {"A": (93.2, True), "B": (0.95, False), "C": (9.1, True)}

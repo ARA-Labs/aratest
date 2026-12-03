@@ -4,7 +4,8 @@ A printed number stands for every true value that rounds to it, so it can be off
 a unit of its last printed place. A comparison is decided only if it has the same answer
 for all values that the two printed numbers stand for; otherwise it is `inconclusive`.
 There is no global margin, and a reported spread is not read. An approximate measurement
-is never asserted, and no overflow becomes a passing or failing comparison.
+is never asserted, a number printed with a percent sign is never compared with one printed
+without it, and no overflow becomes a passing or failing comparison.
 
 Why a decided pair is sound. Let `d` be the printed difference and `w` the sum of the two
 half units. The true difference is at most `w` away from `d`, so `|d| > w` fixes its sign.
@@ -64,7 +65,8 @@ def pair_outcome(
 ) -> PairOutcome:
     """Compare `subject` with `reference` (scaled by `ratio` for a ratio comparator).
 
-    1. Either measurement approximate, or without a positive printed unit: `inconclusive`.
+    1. Either measurement approximate, or without a positive printed unit, or only one of
+       them printed with a percent sign: `inconclusive`.
     2. An ordinary comparator compares the values. A ratio comparator compares the subject
        with `ratio * reference`; it requires a finite, nonnegative subject and a finite,
        strictly positive reference, and is otherwise `inconclusive`.
@@ -78,7 +80,7 @@ def pair_outcome(
     """
 
     subject_error, reference_error = _half_unit(subject), _half_unit(reference)
-    if subject.approximate or reference.approximate:
+    if subject.approximate or reference.approximate or subject.percent != reference.percent:
         return "inconclusive"
     if subject_error is None or reference_error is None:
         return "inconclusive"
@@ -116,14 +118,15 @@ def id_outcome(
     `-tolerance` (`ge` includes the boundary, `gt` does not); for `le`/`lt`
     it may rise to `+tolerance`. The check is decided if it has one answer for every
     margin within the rounding error of the two prints. An approximate measurement, one
-    without a positive printed unit, or a non-finite margin is `inconclusive`. Without a
+    without a positive printed unit, a percent sign on only one of the two, or a non-finite
+    margin is `inconclusive`. Without a
     tolerance this is `pair_outcome`, so equal prints are `inconclusive`.
     """
 
     if tolerance == 0:
         return pair_outcome(subject, reference, comparator, None)
     subject_error, reference_error = _half_unit(subject), _half_unit(reference)
-    if subject.approximate or reference.approximate:
+    if subject.approximate or reference.approximate or subject.percent != reference.percent:
         return "inconclusive"
     if subject_error is None or reference_error is None:
         return "inconclusive"

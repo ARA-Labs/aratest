@@ -142,10 +142,11 @@ labels:
 |---|---|
 | `0.903`, `42`, `1.2e-3`, `−1.5` | The number. The Unicode minus is read as `-`. |
 | `**79.7**`, `*79.7*` | The number; emphasis is dropped. |
-| `93.2%` | `93.2`; the percent sign is dropped, not divided out. |
-| `32,185` | `32185`; a comma before exactly three digits is a thousands separator. |
+| `93.2%`, `93.2 ± 0.5%` | `93.2`, not divided by 100. The measurement has `percent: true`, and a relation does not compare it with a number printed without a percent sign: that pair is inconclusive. |
+| `32,185` | `32185`; a comma before exactly three digits is a thousands separator. `0,123` and `1234,567` are labels. |
 | `76.9 ± 2.5` | `76.9`, with a reported spread of `2.5`. |
 | `89.98 (68.53%)` | `89.98`; the parenthetical is kept only in the raw text. |
+| `957 (approx.)` | The number, marked approximate. Other words that do this are `about`, `around`, `ca.`, `circa`, `est.`, `estimate`, `estimated`, `roughly`, and the longer forms of `approximate`. |
 | `63.4 ↑2.3` | `63.4`; a trailing change annotation is dropped. |
 | `1935*` | `1935`; one trailing footnote asterisk is dropped. |
 | `≈957`, `~0.05` | The number, marked approximate. |
