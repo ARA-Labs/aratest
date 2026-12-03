@@ -57,6 +57,23 @@ C01: violated
 0 hold, 1 violated, 0 undecided; exit code 1
 ```
 
+## Where the declarations come from
+
+By design, the agent that does the research writes `aratest/spec.yaml` while it
+works. The ARA
+[`research-manager`](https://github.com/ARA-Labs/Agent-Native-Research-Artifact)
+skill already records each claim with what would disprove it and the evidence
+behind it. A declaration states the same information in a form that `aratest`
+can check, so it needs no new experiment. After that, `aratest test my-ara` is
+the whole check. It runs on a CPU and calls no model, and the same command
+checks again after a result changes.
+
+The released `research-manager` does not write declarations yet. We plan to add
+this step to the skill. Until then, write `aratest/spec.yaml` yourself or ask an
+agent to write it, and review that each declaration says what its claim says.
+[The spec file](https://github.com/ARA-Labs/aratest/blob/main/docs/guide/spec-file.md)
+describes the format.
+
 ## Packages
 
 This repository ships two distributions that share one version:

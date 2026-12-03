@@ -25,9 +25,10 @@ refutation of the research claim.
 
 Look for `<ara>/aratest/spec.yaml`.
 
-- If it is missing, stop. Tell the user that declarations are written by the
-  `research-manager` skill or by the offline annotation agent, and that this
-  skill does not write them.
+- If it is missing, stop. Tell the user that the ARA has no declarations, that
+  the released `research-manager` skill does not write them yet, and that this
+  skill does not write them either. Point them to
+  https://github.com/ARA-Labs/aratest/blob/main/docs/guide/spec-file.md.
 - Never create, write, or edit `spec.yaml`, or any other file in the ARA.
 
 ## 2. Check the reported numbers
