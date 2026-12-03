@@ -22,10 +22,12 @@ describes how `aratest` finds plugins.
 ## Install
 
 ```bash
-pip install "aratest[dissclaimer]"
+pip install \
+  "git+https://github.com/ARA-Labs/aratest.git@v0.1.3" \
+  "git+https://github.com/ARA-Labs/aratest.git@v0.1.3#subdirectory=plugins/dissclaimer"
 ```
 
-`pip install dissclaimer` installs the same thing. The plugin pins `aratest`
+The packages are not on PyPI, so name both. The plugin pins `aratest`
 to its own version and pins `openhands-sdk`, `openhands-tools`, and
 `openhands-workspace` to exactly 1.50.1. Like `aratest`, it needs Python
 3.12. Once it is installed, `continuous` appears in `aratest --help`.

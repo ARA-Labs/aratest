@@ -477,6 +477,6 @@ Usage: aratest [OPTIONS] COMMAND [ARGS]...
 Try 'aratest --help' for help.
 ╭─ Error ──────────────────────────────────────────────────────────────────────╮
 │ No such command 'continuous'. It is provided by the 'dissclaimer' plugin;    │
-│ install it with `pip install dissclaimer`.                                   │
+│ see https://github.com/ARA-Labs/aratest#packages                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```

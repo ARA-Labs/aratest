@@ -9,8 +9,10 @@ record `aratest` saves, and replay it.
 `aratest` needs Python 3.12.
 
 ```console
-$ pip install aratest
+$ pip install "git+https://github.com/ARA-Labs/aratest.git@v0.1.3"
 ```
+
+The package is not on PyPI.
 
 ## Create a minimal ARA
 
