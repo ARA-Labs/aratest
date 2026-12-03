@@ -77,7 +77,7 @@ $ aratest test my-ara
 ARA: my-ara
 
 C01: violated
-  consistency@1: violated (witnesses: [["benchmark","SVHN"]])
+  consistency@2: violated (witnesses: [["benchmark","SVHN"]])
     refinement: inconsistency
     note: 2 of 3 in-scope values pass (min_pass=all); hard fails at benchmark in [SVHN]
   record: .aratest/records/75b492966d92696af181f73c1bed4fc8660a6e48141546b7860131690fa015bb.json

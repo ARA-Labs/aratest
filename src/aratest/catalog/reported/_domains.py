@@ -193,7 +193,7 @@ class CompoundConsistencyDomain(_Domain, frozen=True, extra="forbid"):
     """Per group, a `consistency` scan over `in_scope` and a one-sided check at `id_value`.
 
     The ID check passes unless the treatment moves in the degrading direction
-    by more than `id_tolerance`; it has no noise gate.
+    by more than `id_tolerance`. It is decided only if the printed digits settle it.
     """
 
     treatment: Coordinates

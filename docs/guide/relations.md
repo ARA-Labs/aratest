@@ -36,7 +36,7 @@ $ aratest test demo --claim C02 --claim C08 --no-records
 ARA: demo
 
 C02: holds
-  comparative@1: holds
+  comparative@2: holds
     refinement: documented_boundary
     note: the relation holds in scope, but widening flips it at dataset in [C], which the claim's text declares
 
@@ -100,12 +100,16 @@ the `over` axis.
 One pair passes, fails, or is inconclusive:
 
 - If either number is approximate, the pair is inconclusive.
-- The noise gate is half the coarser printed precision of the two numbers. A
-  difference smaller than the gate is inconclusive. A reported `±` spread is
-  not used.
+- A printed number can be off by half a unit of its last printed place. The
+  pair is decided only if the answer is the same for every pair of values that
+  would print this way. For example, 80 against 79.5 is inconclusive, because
+  79.50 and 79.54 print the same. Equal prints are always inconclusive. Two
+  different numbers with the same number of decimals are always decided. A
+  reported `±` spread is not used.
 - `ratio_ge` and `ratio_le` compare the subject with `ratio` times the
   reference. They need a nonnegative subject and a positive reference;
-  otherwise the pair is inconclusive. The gate is not scaled.
+  otherwise the pair is inconclusive. The reference's rounding error is also
+  multiplied by `ratio`.
 
 ### consistency
 
@@ -156,7 +160,9 @@ failure is declared, for example "does not hold on C", holds); else `holds`.
 
 Per group, a `consistency` scan over `in_scope`, and a one-sided check at
 `id_value` that fails only when the treatment moves in the degrading direction
-by more than `id_tolerance`. The ID check has no noise gate.
+by more than `id_tolerance`. The ID check follows the same rounding rule: it is
+inconclusive if the printed digits do not settle it, and without a tolerance
+equal prints are inconclusive.
 
 ```yaml
 - kind: compound_consistency

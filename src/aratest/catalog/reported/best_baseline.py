@@ -80,7 +80,7 @@ def _cell_outcome(
 ) -> tuple[PairOutcome, BaselineMark | None]:
     """One cell's outcome and, when it fails, its deciding baseline mark.
 
-    The per-pair gate applies to every baseline. Any failing baseline fails
+    The per-pair rounding rule applies to every baseline. Any failing baseline fails
     the cell; the deciding one has the extreme reference value, then the
     smallest baseline name. Otherwise any inconclusive or unmarked baseline,
     or an empty cohort, makes the cell inconclusive.
@@ -124,7 +124,7 @@ class BestBaselineConsistencyRelation(
     """
 
     kind: ClassVar[str] = "best_baseline_consistency"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
     domain_model: type[BestBaselineConsistencyDomain] = BestBaselineConsistencyDomain
     case_model: type[CellPair] = CellPair
 

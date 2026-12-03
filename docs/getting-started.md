@@ -103,7 +103,7 @@ $ aratest catalog --kind consistency
   "relations": [
     {
       "kind": "consistency",
-      "version": "1",
+      "version": "2",
       "domain_schema": {
 ...
         "required": [
@@ -188,14 +188,14 @@ $ aratest test my-ara
 ARA: my-ara
 
 C01: holds
-  consistency@1: holds
+  consistency@2: holds
     refinement: holds
     note: 3 of 3 in-scope values pass (min_pass=all)
 
 1 hold, 0 violated, 0 undecided; exit code 0
 ```
 
-`consistency@1` is the relation kind and its version. A claim holds only when
+`consistency@2` is the relation kind and its version. A claim holds only when
 every one of its properties holds. For scripts, `--format json` prints one JSON
 document instead:
 
@@ -212,7 +212,7 @@ $ aratest test my-ara --format json
       "properties": [
         {
           "kind": "consistency",
-          "version": "1",
+          "version": "2",
           "outcome": {
             "tag": "holds"
           },
@@ -236,7 +236,7 @@ $ aratest test my-ara
 ARA: my-ara
 
 C01: violated
-  consistency@1: violated (witnesses: [["benchmark","SVHN"]])
+  consistency@2: violated (witnesses: [["benchmark","SVHN"]])
     refinement: inconsistency
     note: 2 of 3 in-scope values pass (min_pass=all); hard fails at benchmark in [SVHN]
   record: .aratest/records/b8d50f45d99e0fabaeb01becb2ad63743f0cebe0d7d182dd65458a4873c38230.json
@@ -255,7 +255,7 @@ it carries the failed comparison, `"95.1 gt 95.9"`. The command exits 1.
 
     ```text
     C01: undecided
-      consistency@1: inconclusive
+      consistency@2: inconclusive
         refinement: inconclusive
         note: 2 of 3 in-scope values pass (min_pass=all); within noise, approximate, or unobserved at benchmark in [SVHN]
     ```
@@ -278,7 +278,7 @@ the ARA, so moving the ARA away changes nothing:
 $ mkdir elsewhere && mv my-ara elsewhere/
 $ aratest replay .aratest/records
 .aratest/records/b8d50f45d99e0fabaeb01becb2ad63743f0cebe0d7d182dd65458a4873c38230.json:
-  C01 consistency@1: matches
+  C01 consistency@2: matches
     recorded:   violated (witnesses: [["benchmark","SVHN"]])
       refinement: inconsistency
     recomputed: violated (witnesses: [["benchmark","SVHN"]])

@@ -57,7 +57,7 @@ class ConsistencyRelation(MonoidalRelation[ConsistencyDomain, CellPair, Consiste
     """
 
     kind: ClassVar[str] = "consistency"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
     domain_model: type[ConsistencyDomain] = ConsistencyDomain
     case_model: type[CellPair] = CellPair
 
