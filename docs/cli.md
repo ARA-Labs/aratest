@@ -118,6 +118,48 @@ experiment, and [`reference_agreement`](guide/reference-agreement.md) needs
 saved outputs. Without `--results`, `test` reports them as `no verdict
 (missing_evidence)` and names the case schema they need.
 
+### Invalid declarations and evidence entries
+
+One mistake in the spec does not cost the other claims their verdicts. `test`
+still checks them, reports the mistake, and exits with code 2, even when
+another claim is violated. Suppose `C02` uses the `ratio_ge` comparator
+without its `ratio`:
+
+```console
+$ aratest test my-ara --no-records
+error: invalid spec: the domain of claim 'C02' (kind 'consistency') is not a valid ConsistencyDomain: $: Value error, the 'ratio_ge' comparator requires a ratio
+ARA: my-ara
+
+C01: violated
+  consistency@2: violated (witnesses: [["dataset","C"]])
+    refinement: inconsistency
+    note: 2 of 3 in-scope values pass (min_pass=all); hard fails at dataset in [C]
+
+C02: undecided
+  consistency: no verdict (invalid_declaration): the domain of claim 'C02' (kind 'consistency') is not a valid ConsistencyDomain: $: Value error, the 'ratio_ge' comparator requires a ratio
+
+0 hold, 1 violated, 1 undecided; exit code 2
+```
+
+- **An invalid declaration** leaves its whole claim undecided: a domain the
+  relation rejects, an item of `claims` that is not valid, or a claim that
+  `logic/claims.md` does not have. The claim's other properties are not checked
+  either, because a claim is the conjunction of all of its properties. Each
+  problem is in the claim's `problems` in the JSON output. With `--claim`, only
+  the declarations of the named claims count.
+- **An evidence map entry that does not read cleanly** supplies no
+  measurements, and every property that may need it is `no verdict
+  (missing_evidence)`. A property may need an entry when its domain names a
+  metric the entry could supply: a metric the entry names, or any value on an
+  axis of the parsed file. If the entry reads its metrics from a file that is
+  missing or cannot be parsed, every property of reported numbers may need it. Each
+  problem is in `evidence_problems` in the JSON output, whichever claims are
+  selected.
+
+[Loading errors](guide/spec-file.md#loading-errors) lists the problems that
+still stop the whole run. `aratest validate` is the command to check a spec
+with: it accepts none of these problems.
+
 ### Check an experiment report
 
 With `--results REPORT.json` and exactly one `--claim`, `test` checks that
@@ -357,7 +399,10 @@ Its layout may change between releases; do not parse it.
 `--format json` prints one JSON document on stdout instead: the
 `TestOutput` or `ReplayOutput` model, with a `format_version` (currently
 `"1"`), every outcome with its witnesses, refinement and statistic as
-structured fields, and the `exit_code`.
+structured fields, and the `exit_code`. `test` prints the document also when it
+exits with code 2 because of [an invalid declaration or evidence
+entry](#invalid-declarations-and-evidence-entries); when it can check nothing,
+stdout is empty. New fields can be added without a new `format_version`.
 
 ```console
 $ aratest test my-ara --format json --no-records
@@ -393,13 +438,14 @@ In every command, warnings and errors go to stderr.
 ## Exit codes
 
 `test` and `replay` share one table. A violation wins over an undecided
-property, which wins over a pass.
+property, which wins over a pass. Codes 2 and 3 win over all of them, so read
+the output for the verdicts of the claims that were checked.
 
 | Code | Meaning |
 |---:|---|
 | 0 | Every checked property holds. |
 | 1 | At least one property is violated. |
-| 2 | Bad arguments or invalid input files: an unreadable or invalid spec, an unknown `--claim`, `--results` without exactly one `--claim`, an unreadable report, or report cases that do not fit the declaration. |
+| 2 | Bad arguments or invalid input files: an unreadable or invalid spec (the claims it does not affect are still checked), an unknown `--claim`, `--results` without exactly one `--claim`, an unreadable report, or report cases that do not fit the declaration. |
 | 3 | A replay-compatibility error, a record that cannot be written or read, a relation or plugin that cannot be loaded, or an internal error. |
 | 4 | Nothing is violated, but some property is inconclusive or has no verdict, or the report was `failed` or `declined`. |
 | 5 | No declared property or replay check was selected. |

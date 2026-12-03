@@ -156,6 +156,11 @@ loaded: the claims file, the spec, and the evidence files the spec maps.
 measurements, and optional declarations; its revision is `memory:` followed
 by a digest of its contents. Both are measured and declaring artifacts.
 
+`AraArtifact.load(path, isolate_problems=True)` loads an ARA whose spec has
+invalid claims or evidence entries. Bind each property of it against
+`artifact.for_property(declaration)`: that view refuses to give measurements
+when an unreadable evidence file could change the property's verdict.
+
 ## Binding
 
 [`bind`](reference/aratest.md) routes the declaration's kind, validates the
@@ -282,7 +287,7 @@ which stage failed:
 
 | Stage | Reasons |
 |---|---|
-| `binding` | `missing_evidence`, `pending`, `unclassified`, `exploratory` |
+| `binding` | `invalid_declaration`, `missing_evidence`, `pending`, `unclassified`, `exploratory` |
 | `generation` | `not_admitted`, `environment_unbuildable`, `exceeds_compute`, `baseline_not_reproduced`, `rejected_case`, `gave_up` |
 | `check` | `no_cases`, `incomplete_coverage` |
 
@@ -290,6 +295,9 @@ The generation reasons come from experiment reports (see
 [experiments](guide/experiments.md)). `rejected_case` counts as a generation
 failure even though the check gate reports it, because the producer made the
 rejected cases. aratest itself never produces `exploratory`.
+`invalid_declaration` comes from [`aratest
+test`](cli.md#invalid-declarations-and-evidence-entries), not from `bind`, which
+raises `DeclarationError`.
 
 A [`ClaimResult`](reference/aratest.md) also holds the fold's `note`, an
 optional finite `statistic` (for `differential`, the mean paired
@@ -308,7 +316,9 @@ A claim's property outcomes combine into its **standing**
 - `holds` when there is at least one outcome and every one is `Holds`;
 - `undecided` otherwise, including when there are no outcomes.
 
-An `Inconclusive` or `NoVerdict` property never lets a claim hold.
+An `Inconclusive` or `NoVerdict` property never lets a claim hold. When one
+property's domain is invalid, `aratest test` gives every property of the claim
+`NoVerdict`, so the others cannot decide it.
 `aratest test` prints one standing per claim and chooses its exit code from
 them (see [exit codes](cli.md#exit-codes)).
 

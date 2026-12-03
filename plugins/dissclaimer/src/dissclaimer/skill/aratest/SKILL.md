@@ -46,7 +46,8 @@ Summarize for the user:
 - the claims the spec does not declare (`aratest` lists them as undeclared).
 
 Exit codes: 0 every checked property holds, 1 a property is violated, 2 a
-usage or input error, 3 an internal, record, or plugin error, 4 nothing is
+usage or input error (if `aratest` still printed a report, summarize it and
+also report every invalid declaration and evidence map problem), 3 an internal, record, or plugin error, 4 nothing is
 violated but something is undecided, 5 nothing was checked. Violated claims
 are saved as records under `.aratest/records/`.
 

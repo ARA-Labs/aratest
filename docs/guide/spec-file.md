@@ -327,6 +327,16 @@ the property is bound, which `aratest validate` does for every property.
 
 ## Loading errors
 
+`aratest test` keeps going when a problem below concerns only some claims or
+one evidence file; see [Invalid declarations and evidence
+entries](../cli.md#invalid-declarations-and-evidence-entries). It still stops,
+without any verdict, when the spec is not UTF-8 YAML, repeats a key or a claim,
+has another format version, has an invalid `evidence` or `labels` section, or
+has a claim without a readable `claim_id`, and when `logic/claims.md` cannot be
+read. `aratest validate` and `aratest evidence` stop at every problem in this
+section. In Python, `AraArtifact.load` raises the errors below, unless you pass
+`isolate_problems=True`.
+
 A spec that cannot be loaded raises `SpecError`, and the CLI exits with code 2.
 Every problem found is listed with one of these reasons:
 

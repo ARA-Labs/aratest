@@ -14,7 +14,11 @@ VIOLATED: Final[int] = 1
 """At least one property is violated."""
 
 USAGE: Final[int] = 2
-"""Bad arguments or invalid input files."""
+"""Bad arguments or invalid input files.
+
+`aratest test` also exits with this code when it could check some claims but a
+selected claim's declaration or the evidence map is invalid.
+"""
 
 ERROR: Final[int] = 3
 """A replay-compatibility error, a record that cannot be written or read, a plugin

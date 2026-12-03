@@ -331,7 +331,8 @@ Renaming a member or respelling a selector never adds a vote:
 
 - Two members with the same expression are rejected when the property binds,
   even if their selectors list coordinates in another order: `aratest test`
-  stops with `invalid spec: ... member expressions must be unique` (exit 2),
+  leaves the claim undecided with `invalid spec: ... member expressions must be
+  unique` (exit 2),
   and `aratest validate` reports `invalid_domain`. Operand order does not
   matter for `mean`, `min` and `max`, a one-operand reduction is the same as
   `single`, and `distance` operands are unordered.
