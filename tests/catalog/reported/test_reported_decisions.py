@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any, Protocol
+from decimal import ROUND_HALF_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
+from typing import Any, Protocol, cast
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from pydantic import BaseModel
 
 from aratest.catalog.reported import (
@@ -23,8 +26,10 @@ from aratest.catalog.reported import (
     BestBaselineConsistencyDomain,
     CellPair,
     ComparativeDomain,
+    Comparator,
     CompoundConsistencyDomain,
     ConsistencyDomain,
+    OrdinaryComparator,
     ReportedPairing,
     id_outcome,
     pair_outcome,
@@ -317,10 +322,18 @@ _COMPOUND = CompoundConsistencyDomain(
             _compound_rows(R18_ID=(79.0, 80.0, False)),
             ("violated", "weakened", [[["backbone", "R18"], ["dataset", "ID"]]]),
         ),
-        (_compound_rows(R18_ID=(79.5, 80.0, False)), ("holds", "holds", [])),
+        (_compound_rows(R18_ID=(79.6, 80.0, False)), ("holds", "holds", [])),
+        (_compound_rows(R18_ID=(79.5, 80.0, False)), ("inconclusive", "inconclusive", [])),
         (_compound_rows(R18_ID=(85.0, 80.0, True)), ("inconclusive", "inconclusive", [])),
     ],
-    ids=["holds", "ood-fail", "id-drop-beyond", "id-drop-at-tolerance", "approximate-id"],
+    ids=[
+        "holds",
+        "ood-fail",
+        "id-drop-beyond",
+        "id-drop-within",
+        "id-drop-at-tolerance",
+        "approximate-id",
+    ],
 )
 def test_compound_consistency_decisions(
     rows: list[Row], expected: tuple[str, str, list[Any]]
@@ -415,38 +428,47 @@ def test_best_baseline_consistency_decisions(
 @pytest.mark.parametrize(
     ("subject", "reference", "comparator", "ratio", "expected"),
     [
-        # The gate is half the coarser printed quantum; |margin| == gate is asserted.
-        ((1.0, 1.0), (0.5, 0.1), "gt", None, "pass"),
-        ((1.0, 1.0), (0.5000001, 0.1), "gt", None, "inconclusive"),
-        ((0.5, 0.1), (1.0, 1.0), "gt", None, "fail"),
+        # The prints can be off by 0.5 + 0.05 together.
+        ((80.0, 1.0), (79.4, 0.1), "gt", None, "pass"),
+        ((80.0, 1.0), (79.5, 0.1), "gt", None, "inconclusive"),
+        ((79.4, 0.1), (80.0, 1.0), "gt", None, "fail"),
+        ((79.7, 0.1), (79.6, 0.1), "gt", None, "pass"),
+        ((79.6, 0.1), (79.7, 0.1), "ge", None, "fail"),
         ((70.0, 0.1), (70.0, 0.1), "ge", None, "inconclusive"),
         ((71.0, 0.0), (70.0, 0.0), "gt", None, "inconclusive"),
         ((1e308, 1.0), (-1e308, 1.0), "gt", None, "inconclusive"),
         ((99.0, 1.0), (100.0, 1.0), "ratio_ge", 0.98, "pass"),
         ((97.0, 1.0), (100.0, 1.0), "ratio_ge", 0.98, "fail"),
         ((98.0, 1.0), (100.0, 1.0), "ratio_ge", 0.98, "inconclusive"),
+        # 10 * 5.049 is 50.49, so the reference's rounding error counts ten times.
+        ((50.5, 0.1), (5.0, 0.1), "ratio_ge", 10.0, "inconclusive"),
+        ((50.6, 0.1), (5.0, 0.1), "ratio_ge", 10.0, "pass"),
         ((-1.0, 1.0), (100.0, 1.0), "ratio_le", 0.5, "inconclusive"),
         ((1.0, 1.0), (0.0, 1.0), "ratio_le", 0.5, "inconclusive"),
         ((1.0, 1.0), (-2.0, 1.0), "ratio_ge", 0.5, "inconclusive"),
         ((1.0, 1.0), (1e308, 1.0), "ratio_le", 1e10, "inconclusive"),
     ],
     ids=[
-        "margin-at-gate",
-        "margin-below-gate",
-        "fail-beyond-gate",
+        "beyond-the-rounding-error",
+        "within-the-rounding-error",
+        "fail-beyond-the-rounding-error",
+        "neighbouring-prints-pass",
+        "neighbouring-prints-fail",
         "equal-values",
         "zero-precision",
         "overflowing-margin",
         "ratio-pass",
         "ratio-fail",
         "ratio-margin-zero",
+        "ratio-scales-the-rounding-error",
+        "ratio-beyond-the-scaled-error",
         "ratio-negative-subject",
         "ratio-zero-reference",
         "ratio-negative-reference",
         "ratio-overflowing-product",
     ],
 )
-def test_pair_gate_boundaries(
+def test_pair_outcome_boundaries(
     subject: tuple[float, float],
     reference: tuple[float, float],
     comparator: Any,
@@ -479,23 +501,26 @@ def test_an_approximate_measurement_is_never_asserted(
 @pytest.mark.parametrize(
     ("subject", "reference", "comparator", "expected"),
     [
-        (79.5, 80.0, "ge", "pass"),
-        (79.4, 80.0, "ge", "fail"),
-        (79.5, 80.0, "gt", "fail"),
+        # The tolerance is 0.5 and the prints can be off by 0.1 together.
+        (79.6, 80.0, "ge", "pass"),
+        (79.5, 80.0, "ge", "inconclusive"),
+        (79.3, 80.0, "ge", "fail"),
+        (79.4, 80.0, "gt", "fail"),
         (90.0, 80.0, "ge", "pass"),
-        (80.5, 80.0, "le", "pass"),
-        (80.5, 80.0, "lt", "fail"),
-        (80.6, 80.0, "le", "fail"),
+        (80.4, 80.0, "le", "pass"),
+        (80.5, 80.0, "le", "inconclusive"),
+        (80.7, 80.0, "le", "fail"),
         (70.0, 80.0, "le", "pass"),
         (1e308, -1e308, "le", "inconclusive"),
     ],
     ids=[
+        "ge-drop-within",
         "ge-drop-at-tolerance",
         "ge-drop-beyond",
-        "gt-drop-at-tolerance",
+        "gt-drop-beyond",
         "ge-improvement",
+        "le-rise-within",
         "le-rise-at-tolerance",
-        "lt-rise-at-tolerance",
         "le-rise-beyond",
         "le-drop",
         "overflowing-margin",
@@ -510,3 +535,69 @@ def test_id_check_boundaries(
         )
         == expected
     )
+
+
+def test_the_id_check_without_a_tolerance_does_not_order_equal_prints() -> None:
+    printed = _measurement({}, 69.4, 0.1)
+    assert id_outcome(printed, printed, "ge", 0) == "inconclusive"
+    assert id_outcome(_measurement({}, 69.5, 0.1), printed, "ge", 0) == "pass"
+    assert id_outcome(_measurement({}, 69.3, 0.1), printed, "ge", 0) == "fail"
+
+
+_TRUE_VALUES = st.decimals(min_value=0, max_value=200, places=5)
+_PLACES = st.integers(min_value=0, max_value=3)
+_ROUNDINGS = st.sampled_from([ROUND_HALF_UP, ROUND_HALF_EVEN, ROUND_HALF_DOWN])
+_RATIOS = st.decimals(min_value="0.1", max_value=20, places=2)
+
+
+def _printed(value: Decimal, places: int, rounding: str) -> Measurement:
+    unit = Decimal(1).scaleb(-places)
+    return _measurement({}, float(value.quantize(unit, rounding=rounding)), float(unit))
+
+
+def _true(left: Decimal, right: Decimal, comparator: str) -> bool:
+    return {"gt": left > right, "ge": left >= right, "lt": left < right, "le": left <= right}[
+        comparator
+    ]
+
+
+@settings(max_examples=1000)
+@given(data=st.data(), rounding=_ROUNDINGS, reference=_TRUE_VALUES)
+def test_a_decided_pair_is_right_about_the_unrounded_values(
+    data: st.DataObject, rounding: str, reference: Decimal
+) -> None:
+    """Whatever the values were before rounding, `pass` means true and `fail` means false."""
+
+    comparator = data.draw(st.sampled_from(["gt", "ge", "lt", "le", "ratio_ge", "ratio_le"]))
+    ratio = data.draw(_RATIOS) if comparator.startswith("ratio") else None
+    target = reference if ratio is None else ratio * reference
+    offset = data.draw(st.decimals(min_value=-2, max_value=2, places=5))
+    subject = abs(target + offset)
+    outcome = pair_outcome(
+        _printed(subject, data.draw(_PLACES), rounding),
+        _printed(reference, data.draw(_PLACES), rounding),
+        cast(Comparator, comparator),
+        None if ratio is None else float(ratio),
+    )
+    if outcome != "inconclusive":
+        expected = _true(subject, target, comparator.removeprefix("ratio_"))
+        assert (outcome == "pass") == expected
+
+
+@settings(max_examples=1000)
+@given(data=st.data(), rounding=_ROUNDINGS, reference=_TRUE_VALUES)
+def test_a_decided_id_check_is_right_about_the_unrounded_values(
+    data: st.DataObject, rounding: str, reference: Decimal
+) -> None:
+    comparator = data.draw(st.sampled_from(["gt", "ge", "lt", "le"]))
+    tolerance = data.draw(st.sampled_from([Decimal(0), Decimal("0.5"), Decimal("0.05")]))
+    subject = abs(reference + data.draw(st.decimals(min_value=-2, max_value=2, places=5)))
+    outcome = id_outcome(
+        _printed(subject, data.draw(_PLACES), rounding),
+        _printed(reference, data.draw(_PLACES), rounding),
+        cast(OrdinaryComparator, comparator),
+        float(tolerance),
+    )
+    bound = -tolerance if comparator in ("gt", "ge") else tolerance
+    if outcome != "inconclusive":
+        assert (outcome == "pass") == _true(subject - reference, bound, comparator)

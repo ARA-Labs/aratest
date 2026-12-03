@@ -81,12 +81,12 @@ class CompoundConsistencyRelation(
     Refined verdicts, first match wins: `inconsistency` (a group's scan
     fails, `Violated`); `inconclusive` (a group's scan cannot be asserted);
     `weakened` (every scan holds but an ID cell degrades beyond
-    `id_tolerance`, `Violated`); `inconclusive` (an ID cell is approximate
-    or unobserved); else `holds`.
+    `id_tolerance`, `Violated`); `inconclusive` (an ID cell is approximate,
+    unobserved, or too close to the tolerance for its printed digits); else `holds`.
     """
 
     kind: ClassVar[str] = "compound_consistency"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
     domain_model: type[CompoundConsistencyDomain] = CompoundConsistencyDomain
     case_model: type[CellPair] = CellPair
 
@@ -282,8 +282,8 @@ class CompoundConsistencyRelation(
                 outcome=Inconclusive(),
                 basis="inconclusive",
                 note=(
-                    f"every group holds in scope, but {domain.over}={domain.id_value} is approximate "
-                    f"or unobserved for {phrase(domain.group, unsure_ids)}"
+                    f"every group holds in scope, but {domain.over}={domain.id_value} is approximate, "
+                    f"unobserved, or too close to call for {phrase(domain.group, unsure_ids)}"
                 ),
             )
         return Decided(

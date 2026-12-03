@@ -74,7 +74,7 @@ $ aratest test my-ara
 ARA: my-ara
 
 C01: violated
-  consistency@1: violated (witnesses: [["dataset","C"]])
+  consistency@2: violated (witnesses: [["dataset","C"]])
     refinement: inconsistency
     note: 2 of 3 in-scope values pass (min_pass=all); hard fails at dataset in [C]
   record: .aratest/records/c84298e48555cd06613a3d49a500564c5aa5d44e304622016d787bb1686d3a3a.json
@@ -84,7 +84,7 @@ undeclared claims: C02
 0 hold, 1 violated, 0 undecided; exit code 1
 ```
 
-Each property line shows the relation kind and version (`consistency@1`) and
+Each property line shows the relation kind and version (`consistency@2`) and
 the outcome. A violation names its witnesses, the cases that failed: here
 dataset `C`, where 60.0 is not greater than 72.0. `refinement`, `statistic`
 and `note` follow when the relation reports them, and `record` is the saved
@@ -169,7 +169,7 @@ must resolve inside the directory. The ARA can be gone:
 $ mv my-ara elsewhere/
 $ aratest replay .aratest/records
 .aratest/records/c84298e48555cd06613a3d49a500564c5aa5d44e304622016d787bb1686d3a3a.json:
-  C01 consistency@1: matches
+  C01 consistency@2: matches
     recorded:   violated (witnesses: [["dataset","C"]])
       refinement: inconsistency
     recomputed: violated (witnesses: [["dataset","C"]])
@@ -223,7 +223,7 @@ $ aratest catalog --kind consistency
   "relations": [
     {
       "kind": "consistency",
-      "version": "1",
+      "version": "2",
       "domain_schema": {
         ...
 ```
@@ -372,7 +372,7 @@ $ aratest test my-ara --format json --no-records
       "properties": [
         {
           "kind": "consistency",
-          "version": "1",
+          "version": "2",
           "outcome": {
             "tag": "violated",
             "witnesses": [

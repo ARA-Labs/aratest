@@ -90,7 +90,7 @@ class ComparativeRelation(MonoidalRelation[ComparativeDomain, CellPair, Comparat
     """
 
     kind: ClassVar[str] = "comparative"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
     domain_model: type[ComparativeDomain] = ComparativeDomain
     case_model: type[CellPair] = CellPair
 

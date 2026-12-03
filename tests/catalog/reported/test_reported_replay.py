@@ -252,7 +252,7 @@ def test_replay_recomputes_rather_than_returning_the_recorded_outcome() -> None:
 def test_every_incompatible_check_is_refused_before_any_check_runs() -> None:
     results = _checked(["consistency", "comparative", "best_baseline_consistency"])
     data = json.loads(merge_records(*(result.record for result in results)).model_dump_json())
-    data["checks"][1]["inputs"]["relation"]["version"] = "2"
+    data["checks"][1]["inputs"]["relation"]["version"] = "0"
     for key in ("inputs", "batch"):
         target = data["checks"][2][key]
         target["case_schema" if key == "inputs" else "schema_ref"]["version"] = "2"
