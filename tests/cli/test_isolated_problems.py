@@ -9,17 +9,25 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import yaml
-from click.testing import Result
 from pydantic import JsonValue
 from typer.testing import CliRunner
 
 from aratest.cli.app import app
 
 type Json = dict[str, JsonValue]
+
+
+class Result(NamedTuple):
+    """What one run of the command printed, and its exit code."""
+
+    exit_code: int
+    stdout: str
+    stderr: str
+
 
 _ACC = "evidence/tables/acc.md"
 _F1 = "evidence/tables/f1.md"
@@ -77,7 +85,8 @@ def _run(root: Path, spec: str, *options: str, claims_md: str | None = None) -> 
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding="utf-8")
     records = ("--records-dir", str(root / "records"))
-    return CliRunner().invoke(app, ["test", str(root), *records, *options])
+    ran = CliRunner().invoke(app, ["test", str(root), *records, *options])
+    return Result(ran.exit_code, ran.stdout, ran.stderr)
 
 
 def _claims(result: Result) -> dict[str, Any]:
