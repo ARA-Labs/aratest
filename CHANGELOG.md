@@ -7,6 +7,17 @@ packages share one version. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **aratest:** `numeric_constraint` in `mode: rounded` now holds only when the
+  value prints as `target` under every tie rule. A derived or reduced interval
+  must lie in the open band `(target - quantum/2, target + quantum/2)`; the
+  closed band let `mean(1.0, 1.2)` hold for `1.1` at quantum `0.1`, which
+  round-half-to-even contradicts. One unreduced cell printed as `target` at
+  precision `quantum` still holds by identity. `violated` still needs a
+  disjoint interval. A `target` that is not a whole multiple of `quantum` now
+  fails validation.
+
 ## [0.1.3]
 
 The packages are released on GitHub only. They are not on PyPI.
