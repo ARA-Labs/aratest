@@ -147,7 +147,7 @@ metric and coordinate names your selectors can use.
 | Predicate | Fields | A member passes when |
 |---|---|---|
 | `{mode: bound, comparator, threshold}` | `comparator` is `gt`, `ge`, `lt` or `le`; `threshold` is a finite number | its left term is certainly on the right side of `threshold`. |
-| `{mode: rounded, target, quantum}` | finite `target`, positive `quantum` | its left term certainly lies in `[target - quantum/2, target + quantum/2]`. |
+| `{mode: rounded, target, quantum}` | finite `target` that is a whole multiple of a positive `quantum` | its left term certainly lies in the open band `(target - quantum/2, target + quantum/2)`, or it is one unreduced cell printed as `target` at precision `quantum`. |
 | `{mode: compare, comparator}` | `comparator` as above | `left - right` is certainly on the right side of zero. |
 
 A term's result is an interval `[l, u]` (next section), and every decision
@@ -161,11 +161,18 @@ uses the whole interval:
 | `le` | `u <= b` | `l > b` | inconclusive |
 
 So a possible tie never establishes a strict comparison. `rounded` passes when
-the interval lies inside the closed band, fails when they do not overlap, and
-is inconclusive otherwise; touching at one endpoint is overlap. The band is
-not a rounding rule: at quantum `0.01`, the value `1.125` lies in the bands of
-both `1.12` and `1.13`. If a claim depends on a specific tie-breaking rule,
-`rounded` cannot settle it.
+the interval lies inside the open band, fails when they do not overlap, and
+is inconclusive otherwise; touching at one endpoint is overlap. An endpoint of
+the band is a tie, and different tie rules print it differently: at quantum
+`0.01`, the value `1.125` prints as `1.12` or `1.13`. So no interval that
+reaches an endpoint passes, and `rounded` holds under every tie rule. The one
+exception is a single cell, with no operation or reduction, whose printed value
+is `target` at precision `quantum`: it is the target by identity. A mean of two
+cells printed `1.0` and `1.2` spans `[1.05, 1.15]`, which fills the band of
+`1.1` at quantum `0.1` but is inconclusive: under round-half-to-even, latent
+values `1.05` and `1.25` print as `1.0` and `1.2`, and their mean `1.15`
+prints as `1.2`. A `target` off the `quantum` grid, such as `1.05` at quantum
+`0.1`, is not a printed value and fails validation.
 
 A `compare` member names both terms:
 

@@ -78,15 +78,19 @@ def test_literal_bounds_use_closed_reporting_intervals(
 @pytest.mark.parametrize(
     ("value", "precision", "approximate", "expected"),
     [
-        (1.125, 0.0, False, "holds"),
+        (1.125, 0.0, False, "inconclusive"),
+        (1.124, 0.0, False, "holds"),
+        (1.115, 0.0, False, "inconclusive"),
         (1.125, 0.01, False, "inconclusive"),
+        (1.1205, 0.001, False, "holds"),
+        (1.1245, 0.001, False, "inconclusive"),
         (1.14, 0.0, False, "violated"),
         (1.12, 0.01, False, "holds"),
         (1.12, 0.0, True, "inconclusive"),
         (1.13, 0.01, False, "inconclusive"),
     ],
 )
-def test_rounded_band_includes_ties_but_refuses_partial_overlap_and_approximation(
+def test_rounded_band_refuses_ties_partial_overlap_and_approximation(
     value: float, precision: float, approximate: bool, expected: str
 ) -> None:
     domain = NumericDomain(
@@ -390,3 +394,121 @@ def test_a_percentage_is_not_combined_with_a_number_printed_without_the_sign(
         NUMERIC_CONSTRAINT.fold(domain, [NUMERIC_CONSTRAINT.observe(binding, case)]).outcome.tag
         == expected
     )
+
+
+@pytest.mark.parametrize(
+    ("target", "quantum"),
+    [(1.05, 0.1), (0.125, 0.01), (3.0, 2.0)],
+)
+def test_rounded_target_must_lie_on_the_quantum_grid(target: float, quantum: float) -> None:
+    with pytest.raises(ValidationError, match="whole multiple of quantum"):
+        NumericRounded(target=target, quantum=quantum)
+
+
+@pytest.mark.parametrize(("target", "quantum"), [(1.1, 0.1), (0.3, 0.1), (4.0, 2.0), (-0.79, 0.01)])
+def test_rounded_target_on_the_grid_is_accepted(target: float, quantum: float) -> None:
+    assert NumericRounded(target=target, quantum=quantum).target == target
+
+
+def _rounded_outcome(
+    operation: Literal["value", "difference"],
+    reduction: Literal["single", "mean"],
+    cells: tuple[tuple[float, float, float | None], ...],
+    target: float,
+    quantum: float,
+) -> str:
+    operands: list[NumericInputs] = []
+    inputs: list[NumericInputsCase] = []
+    for index, (value, precision, reference) in enumerate(cells):
+        subject = Measurement(
+            metric="score",
+            at={"cell": f"s{index}"},
+            value=value,
+            precision=precision,
+            source=SourceRef(kind="text", path="result.md", raw=str(value)),
+        )
+        other = (
+            None
+            if reference is None
+            else Measurement(
+                metric="score",
+                at={"cell": f"r{index}"},
+                value=reference,
+                precision=precision,
+                source=SourceRef(kind="text", path="result.md", raw=str(reference)),
+            )
+        )
+        operands.append(
+            NumericInputs(
+                subject=NumericSelector(metric="score", at={"cell": f"s{index}"}),
+                reference=None
+                if other is None
+                else NumericSelector(metric="score", at={"cell": f"r{index}"}),
+            )
+        )
+        inputs.append(NumericInputsCase(subject=subject, reference=other))
+    domain = NumericDomain(
+        unit="score",
+        members=(
+            NumericMember(
+                member_id="m",
+                left=NumericTerm(
+                    operation=operation, operands=tuple(operands), reduction=reduction
+                ),
+            ),
+        ),
+        predicate=NumericRounded(target=target, quantum=quantum),
+    )
+    binding = Binding[NumericDomain, NumericCase](claim_id="C", revision="r", domain=domain)
+    case = Case[NumericCase](case_id="real", value=NumericCase(member_id="m", left=tuple(inputs)))
+    return NUMERIC_CONSTRAINT.fold(domain, [NUMERIC_CONSTRAINT.observe(binding, case)]).outcome.tag
+
+
+def test_rounded_mean_that_fills_the_closed_band_is_not_certified() -> None:
+    # mean(1.0, 1.2) at quantum 0.1 spans [1.05, 1.15]; latent 1.05 and 1.25 print as 1.0 and
+    # 1.2 under round-half-to-even, and their mean 1.15 prints as 1.2, not 1.1.
+    assert _rounded_outcome("value", "mean", ((1.0, 0.1, None), (1.2, 0.1, None)), 1.1, 0.1) == (
+        "inconclusive"
+    )
+
+
+def test_rounded_mean_strictly_inside_the_band_holds() -> None:
+    assert (
+        _rounded_outcome("value", "mean", ((1.10, 0.01, None), (1.12, 0.01, None)), 1.1, 0.1)
+        == "holds"
+    )
+
+
+def test_rounded_mean_touching_the_band_is_not_violated() -> None:
+    # [1.15, 1.25] only touches the band's upper end: overlap stays inconclusive.
+    assert _rounded_outcome("value", "mean", ((1.1, 0.1, None), (1.3, 0.1, None)), 1.1, 0.1) == (
+        "inconclusive"
+    )
+
+
+def test_rounded_mean_disjoint_from_the_band_is_violated() -> None:
+    assert _rounded_outcome("value", "mean", ((1.3, 0.1, None), (1.4, 0.1, None)), 1.1, 0.1) == (
+        "violated"
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "precision", "expected"),
+    [
+        (1.1, 0.1, "holds"),
+        (1.2, 0.1, "inconclusive"),
+        (1.3, 0.1, "violated"),
+        (1.1, 0.2, "inconclusive"),
+    ],
+)
+def test_single_cell_printed_at_the_target_quantum_holds_by_identity(
+    value: float, precision: float, expected: str
+) -> None:
+    assert _rounded_outcome("value", "single", ((value, precision, None),), 1.1, 0.1) == expected
+
+
+def test_single_cell_identity_does_not_extend_to_a_derived_difference() -> None:
+    # 1.3 - 0.2 at quantum 0.1 spans [1.0, 1.2]: never the closed identity band.
+    assert _rounded_outcome("difference", "single", ((1.3, 0.1, 0.2),), 1.1, 0.1) == "inconclusive"
+    # Exact operands give the point 1.1, strictly inside the open band.
+    assert _rounded_outcome("difference", "single", ((1.3, 0.0, 0.2),), 1.1, 0.1) == "holds"

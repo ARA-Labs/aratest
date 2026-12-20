@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from fractions import Fraction
 from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import BaseModel, Field, FiniteFloat, model_validator
@@ -124,11 +125,20 @@ class NumericBound(BaseModel, frozen=True, extra="forbid"):
 
 
 class NumericRounded(BaseModel, frozen=True, extra="forbid"):
-    """Require containment in a closed reporting band, not a decimal tie algorithm."""
+    """Require a value that prints as `target` at `quantum` under every tie rule.
+
+    `target` must be a whole multiple of `quantum`: an off-grid target is not a printed value.
+    """
 
     mode: Literal["rounded"] = "rounded"
     target: FiniteFloat
     quantum: Annotated[FiniteFloat, Field(gt=0)]
+
+    @model_validator(mode="after")
+    def _target_on_grid(self) -> Self:
+        if (Fraction(str(self.target)) / Fraction(str(self.quantum))).denominator != 1:
+            raise ValueError("target must be a whole multiple of quantum")
+        return self
 
 
 class NumericComparison(BaseModel, frozen=True, extra="forbid"):

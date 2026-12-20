@@ -190,6 +190,28 @@ def _bound(
     return "pass" if passed else "fail" if failed else "inconclusive"
 
 
+def _printed_target(
+    term: NumericTerm,
+    inputs: tuple[NumericInputsCase, ...],
+    target: Fraction,
+    quantum: Fraction,
+) -> bool:
+    """Whether the term is one unreduced cell printed as the target at the target's quantum.
+
+    Such a reading is the target by identity, whatever tie rule printed it. Every other
+    interval must lie in the open band, so that no endpoint depends on a tie rule.
+    """
+
+    if term.operation != "value" or len(inputs) != 1:
+        return False
+    cell = inputs[0].subject
+    return (
+        not cell.approximate
+        and Fraction(str(cell.precision)) == quantum
+        and Fraction(str(cell.value)) == target
+    )
+
+
 def evaluate(
     domain: NumericDomain, member: NumericMember, case: NumericCase
 ) -> tuple[NumericOutcome, str]:
@@ -221,7 +243,9 @@ def evaluate(
         target, quantum = Fraction(str(predicate.target)), Fraction(str(predicate.quantum))
         band = target - quantum / 2, target + quantum / 2
         if left is not None:
-            if band[0] <= left[0] and left[1] <= band[1]:
+            if _printed_target(member.left, case.left, target, quantum) or (
+                band[0] < left[0] and left[1] < band[1]
+            ):
                 outcome = "pass"
             elif left[1] < band[0] or left[0] > band[1]:
                 outcome = "fail"
