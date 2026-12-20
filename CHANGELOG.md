@@ -7,6 +7,10 @@ packages share one version. The format follows
 
 ## [Unreleased]
 
+## [0.1.4]
+
+The packages are released on GitHub only. They are not on PyPI.
+
 ### Fixed
 
 - **aratest:** `numeric_constraint` in `mode: rounded` now holds only when the

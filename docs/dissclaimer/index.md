@@ -23,8 +23,8 @@ describes how `aratest` finds plugins.
 
 ```bash
 pip install \
-  "git+https://github.com/ARA-Labs/aratest.git@v0.1.3" \
-  "git+https://github.com/ARA-Labs/aratest.git@v0.1.3#subdirectory=plugins/dissclaimer"
+  "git+https://github.com/ARA-Labs/aratest.git@v0.1.4" \
+  "git+https://github.com/ARA-Labs/aratest.git@v0.1.4#subdirectory=plugins/dissclaimer"
 ```
 
 The packages are not on PyPI, so name both. The plugin pins `aratest`

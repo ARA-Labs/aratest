@@ -19,8 +19,8 @@ This plugin adds:
 
 ```bash
 pip install \
-  "git+https://github.com/ARA-Labs/aratest.git@v0.1.3" \
-  "git+https://github.com/ARA-Labs/aratest.git@v0.1.3#subdirectory=plugins/dissclaimer"
+  "git+https://github.com/ARA-Labs/aratest.git@v0.1.4" \
+  "git+https://github.com/ARA-Labs/aratest.git@v0.1.4#subdirectory=plugins/dissclaimer"
 ```
 
 The agent needs Python 3.12, Docker, an OpenHands agent-server image pinned
